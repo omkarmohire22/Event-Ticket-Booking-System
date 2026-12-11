@@ -45,23 +45,36 @@ cd backend
 Copy-Item .env.example .env
 python -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 alembic upgrade head
-uvicorn app.main:app --reload
+uvicorn --app-dir src app.main:app --reload
 ```
 
-Update `backend/.env` with a real PostgreSQL URL and JWT secret. Do not commit secrets.
+Update `backend/.env` with a real PostgreSQL URL and a unique JWT secret. Do not
+commit secrets. `requirements-dev.txt` includes the backend requirements and the
+pinned Ruff lint/format tool; use `requirements.txt` when Ruff is not needed.
 
 The API is available at `http://localhost:8000`. The interactive documentation is
 available at `http://localhost:8000/docs`, and the health endpoint is
 `http://localhost:8000/health`.
+
+## Configuration
+
+| Variable | Application | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Backend | PostgreSQL connection string |
+| `JWT_SECRET_KEY` | Backend | Secret used to sign access tokens; set a unique value |
+| `JWT_ALGORITHM` | Backend | JWT signing algorithm (default: `HS256`) |
+| `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Backend | Access-token lifetime in minutes (default: `30`) |
+| `CORS_ORIGINS` | Backend | JSON array of allowed browser origins |
+| `VITE_API_BASE_URL` | Frontend | FastAPI origin (default: `http://localhost:8000`) |
 
 ## Frontend setup
 
 ```powershell
 cd frontend
 Copy-Item .env.example .env
-npm install
+npm ci
 npm run dev
 ```
 
@@ -88,63 +101,90 @@ Apply migrations from the backend directory:
 alembic upgrade head
 ```
 
-## Test commands
+## Tests, lint, and build
 
 Backend:
 
 ```powershell
 cd backend
 .\\.venv\\Scripts\\python.exe -m pytest -q
+.\\.venv\\Scripts\\ruff.exe check src tests alembic
+.\\.venv\\Scripts\\ruff.exe format --check src alembic/env.py
 ```
 
-Frontend build:
+Frontend:
 
 ```powershell
 cd frontend
-npm run build
+npm test
 npm run lint
+npm run build
 ```
 
-## API overview
+## API reference
 
-Authentication:
+All application endpoints use the `/api` prefix. Unless marked public, endpoints
+require a Bearer access token. Admin endpoints additionally require the `ADMIN`
+role.
 
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET /api/auth/me`
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| `POST` | `/api/auth/register` | Public | Register a user |
+| `POST` | `/api/auth/login` | Public | Obtain a JWT access token |
+| `GET` | `/api/auth/me` | User | Get the current user |
+| `GET` | `/api/auth/admin` | Admin | Verify administrator access |
+| `GET` | `/api/events` | User | List upcoming events |
+| `GET` | `/api/events/search` | User | Search and filter upcoming events |
+| `POST` | `/api/events` | Admin | Create an event |
+| `PUT` | `/api/events/{event_id}` | Admin | Update an event |
+| `DELETE` | `/api/events/{event_id}` | Admin | Delete an event without bookings |
+| `POST` | `/api/events/{event_id}/add-seats` | Admin | Increase event capacity |
+| `POST` | `/api/events/{event_id}/book` | User | Book tickets |
+| `GET` | `/api/bookings/me` | User | List the current user's bookings |
+| `POST` | `/api/bookings/{booking_id}/cancel` | Booking owner | Cancel a booking |
+| `GET` | `/api/bookings/admin` | Admin | View paginated booking records and summary |
 
-Events:
-
-- `GET /api/events`
-- `GET /api/events/search`
-- `POST /api/events`
-- `PUT /api/events/{event_id}`
-- `DELETE /api/events/{event_id}`
-- `POST /api/events/{event_id}/add-seats`
-- `POST /api/events/{event_id}/book`
-
-Bookings:
-
-- `GET /api/bookings/me`
-- `POST /api/bookings/{booking_id}/cancel`
-- `GET /api/bookings/admin`
+The unauthenticated health check is `GET /health`.
 
 ## Project structure
 
 ```text
 backend/
-  alembic/       Database migrations
-  app/api/       FastAPI route handlers
-  app/core/      Configuration and authentication dependencies
-  app/db/        SQLAlchemy models and database session
-  app/schemas/   Pydantic request and response models
-  app/services/  Business logic
-  tests/         Backend pytest suite
+  alembic/                 Database migrations
+  src/app/
+    api/                    FastAPI route handlers
+    config/                 Settings and database connection
+    db/                     SQLAlchemy models
+    middlewares/            Authentication and role guards
+    repositories/           Database access
+    schemas/                Pydantic request and response models
+    services/               Business rules
+    utils/                  Security helpers
+  tests/                    Backend pytest suite
+  requirements-dev.txt      Development dependencies and Ruff
 frontend/
-  src/           React application
-  public/        Static assets
-docs/            Database documentation
+  src/
+    api/                    API client
+    components/             Shared UI
+    context/                Authentication state
+    pages/                  Route-level screens by feature
+    routes/                 Route table and access guards
+    utils/                  Presentation helpers and tests
+  public/                    Static assets
+docs/                        Assessment and review documentation
+prompts/                     Preserved AI conversation history
 ```
+
+## Design decisions
+
+- Pydantic schemas validate API request data at the HTTP boundary.
+- Route handlers coordinate HTTP input/output; services hold business rules and
+  repositories contain database queries.
+- Booking and cancellation use SQLAlchemy transactions and PostgreSQL row locks
+  to coordinate seat updates. PostgreSQL-specific concurrency behavior still
+  needs an integration test against PostgreSQL.
+- Booking records preserve the ticket price at the time of purchase.
+- JWT authentication and role checks protect user and administrator routes.
 
 ## My AI Usage
 

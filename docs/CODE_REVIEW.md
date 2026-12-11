@@ -1,0 +1,128 @@
+# Code Review and Refactor Report
+
+**Review date:** 2026-12-12
+
+**Scope:** Repository structure, backend and frontend organization, application
+quality, security posture, tests, and setup documentation. The cleanup retained
+existing application behavior.
+
+## Work completed
+
+### Phase 1 — Audit
+
+- Recorded the baseline: backend pytest **40 passed**; frontend Vitest **2
+  passed**; frontend ESLint and production build passed.
+- Confirmed `backend/.env` is ignored, is not tracked, and has no path history.
+- Identified the configured JWT-secret fallback, lack of PostgreSQL concurrency
+  tests, and sparse frontend behavior tests as follow-up risks.
+- No cleanup candidate was deleted.
+
+### Phase 2 — Structure
+
+- Moved the FastAPI application under `backend/src/app` and kept the importable
+  ASGI application separate from app construction.
+- Grouped backend configuration, database models, authentication middleware,
+  repositories, services, schemas, API routes, and utilities.
+- Grouped frontend API access, auth context, route guards, reusable components,
+  and feature pages for authentication, events, bookings, and administration.
+- Preserved prompts, the assessment PDF, environment examples, and existing
+  tests.
+
+### Phase 3 — Code quality
+
+- Extracted user, event, and booking persistence/query code into repositories;
+  services retain business rules.
+- Eager-loaded event relationships for user booking history to avoid per-booking
+  relationship queries.
+- Added an application-level handler for service/domain errors while preserving
+  existing status codes and `{"detail": ...}` response bodies.
+- Added pinned Ruff development tooling; lint and format checks pass for Python
+  source, tests, and migrations. Existing test files were not reformatted.
+- Retained the existing PostgreSQL row-locking approach for booking and
+  cancellation; no database or API behavior was intentionally changed.
+
+### Phases 4–5 — Review and documentation
+
+- This report records remaining risks and verification results.
+- Updated the root README with the `src`-layout run command, development
+  dependencies, configuration, API reference, project layout, and design notes.
+- Updated the assessment checklist and test report to match the current layout
+  and test suite.
+- Added the verbatim cleanup request and follow-up directions as a supplemental
+  prompt record; the original JSONL export remains unchanged.
+
+## Verification
+
+| Check | Baseline | Current |
+|---|---:|---:|
+| Backend pytest | 40 passed | 40 passed |
+| Frontend Vitest | 2 passed | 2 passed |
+| Frontend ESLint | Passed | Passed |
+| Frontend production build | Passed | Passed |
+| Backend Ruff lint | Not configured | Passed |
+| Backend Ruff format check | Not configured | Passed |
+| Coverage measurement | Not collected | Not collected |
+
+Coverage percentages are unavailable because neither baseline nor current runs
+collected coverage data. Backend tests use SQLite; PostgreSQL-specific locking
+behavior is not exercised by that suite.
+
+## Findings and remaining work
+
+### High
+
+- **JWT secret has a predictable fallback.** `backend/src/app/config/settings.py`
+  defaults `jwt_secret_key` to `change-me-in-production`. If an operator omits
+  `JWT_SECRET_KEY`, access tokens can be signed with a known secret. Configure a
+  unique deployment secret and consider a production-only fail-fast check.
+  Startup behavior was not changed during this no-behavior-change cleanup.
+
+### Medium
+
+- **No PostgreSQL concurrency integration test.** Booking and cancellation use
+  `SELECT ... FOR UPDATE`, but current tests run against SQLite, where these
+  row locks are not validated. Add an integration test that races seat
+  reservations against a PostgreSQL test database.
+- **Frontend behavior coverage is small.** The current Vitest suite has two
+  currency-formatting tests; auth, booking/cancellation, and admin UI flows do
+  not have automated component or browser coverage.
+- **Boundary validation can be tightened for search text.** Event search string
+  parameters do not currently impose explicit maximum lengths. Add limits only
+  after deciding the intended API limits, since that changes accepted input.
+
+### Low
+
+- **Potential unused frontend development dependency.** A repository import
+  search found no use of `@testing-library/react` in `frontend/src`; verify
+  whether it is intended before removing it.
+- **Unused environment-example settings.** `ADMIN_BOOTSTRAP_EMAIL` and
+  `ADMIN_BOOTSTRAP_PASSWORD` appear in `backend/.env.example` but are not read by
+  backend source. The protected environment example was left unchanged.
+- **Database error translation remains route-specific.** Domain exceptions use
+  the shared handler; selected `IntegrityError` cases remain mapped in route
+  handlers because their response messages/statuses differ.
+- **Generated local artifacts remain.** `frontend/.next`, `frontend/dist`,
+  Python `__pycache__` directories, and pytest caches are ignored/generated.
+  They were not removed because cleanup requires explicit approval.
+
+## Review checklist
+
+- [x] Feature-oriented frontend pages and layered backend structure
+- [x] Persistence isolated in repositories
+- [x] Booking business rules remain in services
+- [x] Role guards applied to administrator routes
+- [x] Request schemas and endpoint parameter validation remain in place
+- [x] Domain errors translated through a central application handler
+- [x] PostgreSQL row-locking strategy retained
+- [x] Backend lint/format and frontend lint/build commands documented
+- [x] Tests and API/setup documentation updated
+- [ ] Production JWT-secret fallback removed or guarded
+- [ ] PostgreSQL concurrency and frontend behavior tests added
+- [ ] Coverage collected and compared
+- [ ] Ignored generated artifacts cleaned up after approval
+
+## Commit history
+
+The restructuring and code-quality work was committed in small Conventional
+Commit steps with the required Copilot co-author trailer. Run `git log --oneline`
+to inspect the repository history.
