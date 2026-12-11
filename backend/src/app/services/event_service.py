@@ -1,10 +1,19 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Booking, Event
+from app.db.models import Event
+from app.repositories.event_repository import (
+    commit_event,
+    delete_event as remove_event,
+    event_has_bookings,
+    find_event_by_code,
+    get_event_for_update,
+    list_upcoming_events,
+    save_event,
+    search_upcoming_events,
+)
 from app.schemas.event import EventCreate
 
 
@@ -29,7 +38,7 @@ def utc_now() -> datetime:
 
 
 def create_event(db: Session, request: EventCreate) -> Event:
-    existing = db.scalar(select(Event).where(Event.event_code == request.event_code))
+    existing = find_event_by_code(db, request.event_code)
     if existing is not None:
         raise DuplicateEventCodeError
 
@@ -43,26 +52,15 @@ def create_event(db: Session, request: EventCreate) -> Event:
         total_seats=request.total_seats,
         available_seats=request.total_seats,
     )
-    db.add(event)
-    db.commit()
-    db.refresh(event)
-    return event
-
+    return save_event(db, event)
 
 def get_event_list(db: Session, page: int, page_size: int) -> tuple[int, list[Event]]:
-    now = utc_now()
-    filters = (Event.date_time > now,)
-    total = db.scalar(select(func.count()).select_from(Event).where(*filters))
-    events = list(
-        db.scalars(
-            select(Event)
-            .where(*filters)
-            .order_by(Event.date_time.asc(), Event.id.asc())
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-        )
+    return list_upcoming_events(
+        db,
+        now=utc_now(),
+        offset=(page - 1) * page_size,
+        limit=page_size,
     )
-    return int(total or 0), events
 
 
 def search_events(
@@ -78,47 +76,30 @@ def search_events(
     page: int,
     page_size: int,
 ) -> tuple[int, list[Event]]:
-    statement = select(Event).where(Event.date_time > utc_now())
-
-    if name:
-        statement = statement.where(Event.name.ilike(f"%{name.strip()}%"))
-    if venue:
-        statement = statement.where(Event.venue.ilike(f"%{venue.strip()}%"))
-    if category:
-        statement = statement.where(Event.category.ilike(category.strip()))
-    if start_date:
-        statement = statement.where(Event.date_time >= start_date)
-    if end_date:
-        statement = statement.where(Event.date_time <= end_date)
-    if min_price is not None:
-        statement = statement.where(Event.ticket_price >= min_price)
-    if max_price is not None:
-        statement = statement.where(Event.ticket_price <= max_price)
-
-    total = db.scalar(select(func.count()).select_from(statement.subquery()))
-    events = list(
-        db.scalars(
-            statement.order_by(Event.date_time.asc(), Event.id.asc())
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-        )
+    return search_upcoming_events(
+        db,
+        now=utc_now(),
+        name=name,
+        venue=venue,
+        category=category,
+        start_date=start_date,
+        end_date=end_date,
+        min_price=min_price,
+        max_price=max_price,
+        offset=(page - 1) * page_size,
+        limit=page_size,
     )
-    return int(total or 0), events
-
 
 def update_event(db: Session, event_id: int, values: dict) -> Event:
-    event = db.scalar(
-        select(Event).where(Event.id == event_id).with_for_update()
-    )
+    event = get_event_for_update(db, event_id)
     if event is None:
         raise EventNotFoundError
 
     if "event_code" in values:
-        duplicate = db.scalar(
-            select(Event).where(
-                Event.event_code == values["event_code"],
-                Event.id != event_id,
-            )
+        duplicate = find_event_by_code(
+            db,
+            values["event_code"],
+            exclude_event_id=event_id,
         )
         if duplicate is not None:
             raise DuplicateEventCodeError
@@ -133,37 +114,23 @@ def update_event(db: Session, event_id: int, values: dict) -> Event:
     for field, value in values.items():
         setattr(event, field, value)
 
-    db.commit()
-    db.refresh(event)
-    return event
-
+    return commit_event(db, event)
 
 def delete_event(db: Session, event_id: int) -> None:
-    event = db.scalar(
-        select(Event).where(Event.id == event_id).with_for_update()
-    )
+    event = get_event_for_update(db, event_id)
     if event is None:
         raise EventNotFoundError
 
-    has_bookings = db.scalar(
-        select(func.count()).select_from(Booking).where(Booking.event_id == event_id)
-    )
-    if has_bookings:
+    if event_has_bookings(db, event_id):
         raise EventHasBookingsError
 
-    db.delete(event)
-    db.commit()
-
+    remove_event(db, event)
 
 def add_seats(db: Session, event_id: int, seats: int) -> Event:
-    event = db.scalar(
-        select(Event).where(Event.id == event_id).with_for_update()
-    )
+    event = get_event_for_update(db, event_id)
     if event is None:
         raise EventNotFoundError
 
     event.total_seats += seats
     event.available_seats += seats
-    db.commit()
-    db.refresh(event)
-    return event
+    return commit_event(db, event)
