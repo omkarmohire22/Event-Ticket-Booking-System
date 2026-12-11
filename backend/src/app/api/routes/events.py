@@ -17,10 +17,6 @@ from app.schemas.event import (
     EventUpdate,
 )
 from app.services.event_service import (
-    DuplicateEventCodeError,
-    EventHasBookingsError,
-    EventNotFoundError,
-    InvalidSeatCapacityError,
     add_seats,
     create_event,
     delete_event,
@@ -41,8 +37,6 @@ def create(
 ) -> EventResponse:
     try:
         event = create_event(db, request)
-    except DuplicateEventCodeError:
-        raise HTTPException(status_code=409, detail="Event code already exists") from None
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="Event could not be created") from None
@@ -114,12 +108,6 @@ def update(
     values = request.model_dump(exclude_unset=True)
     try:
         event = update_event(db, event_id, values)
-    except EventNotFoundError:
-        raise HTTPException(status_code=404, detail="Event not found") from None
-    except DuplicateEventCodeError:
-        raise HTTPException(status_code=409, detail="Event code already exists") from None
-    except InvalidSeatCapacityError:
-        raise HTTPException(status_code=422, detail="Total seats cannot be below the booked seat count") from None
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=422, detail="Invalid event information") from None
@@ -132,15 +120,7 @@ def remove(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ) -> dict[str, str]:
-    try:
-        delete_event(db, event_id)
-    except EventNotFoundError:
-        raise HTTPException(status_code=404, detail="Event not found") from None
-    except EventHasBookingsError:
-        raise HTTPException(
-            status_code=409,
-            detail="This event cannot be deleted because booking records exist.",
-        ) from None
+    delete_event(db, event_id)
     return {"message": "Event deleted successfully"}
 
 
@@ -151,10 +131,7 @@ def seats(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ) -> AddSeatsResponse:
-    try:
-        event = add_seats(db, event_id, request.seats)
-    except EventNotFoundError:
-        raise HTTPException(status_code=404, detail="Event not found") from None
+    event = add_seats(db, event_id, request.seats)
     return AddSeatsResponse(
         message="Seats added successfully",
         event=EventResponse.model_validate(event),

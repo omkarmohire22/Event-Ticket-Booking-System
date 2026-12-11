@@ -4,6 +4,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.db.models import Booking, Event, User
+from app.errors import AppError
 from app.repositories.booking_repository import (
     get_admin_booking_summary as load_admin_booking_summary,
     get_booking_for_update,
@@ -14,28 +15,34 @@ from app.repositories.booking_repository import (
 from app.repositories.event_repository import get_event_for_update
 
 
-class BookingNotFoundError(Exception):
-    pass
+class BookingNotFoundError(AppError):
+    status_code = 404
+    detail = "Booking not found"
 
 
-class EventNotFoundError(Exception):
-    pass
+class EventNotFoundError(AppError):
+    status_code = 404
+    detail = "Event not found"
 
 
-class EventStartedError(Exception):
-    pass
+class EventStartedError(AppError):
+    status_code = 409
+    detail = "Event has already started"
 
 
-class InsufficientSeatsError(Exception):
-    pass
+class InsufficientSeatsError(AppError):
+    status_code = 409
+    detail = "Not enough tickets available"
 
 
-class BookingOwnershipError(Exception):
-    pass
+class BookingOwnershipError(AppError):
+    status_code = 403
+    detail = "You cannot cancel another user's booking"
 
 
-class BookingAlreadyCancelledError(Exception):
-    pass
+class BookingAlreadyCancelledError(AppError):
+    status_code = 409
+    detail = "Booking is already cancelled"
 
 
 def utc_now() -> datetime:
@@ -52,7 +59,7 @@ def create_booking(db: Session, current_user: User, event_id: int, tickets: int)
         raise EventNotFoundError
 
     if _as_aware(event.date_time) <= utc_now():
-        raise EventStartedError
+        raise EventStartedError("Event has already started")
 
     if tickets > event.available_seats:
         raise InsufficientSeatsError
@@ -112,7 +119,9 @@ def cancel_booking(db: Session, current_user: User, booking_id: int) -> tuple[Bo
         raise EventNotFoundError
 
     if _as_aware(event.date_time) <= utc_now():
-        raise EventStartedError
+        raise EventStartedError(
+            "Cancellation is not allowed after the event starts"
+        )
 
     tickets_restored = booking.tickets
     event.available_seats = min(event.total_seats, event.available_seats + tickets_restored)

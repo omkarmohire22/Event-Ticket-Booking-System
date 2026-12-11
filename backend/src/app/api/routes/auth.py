@@ -9,11 +9,7 @@ from app.utils.security import create_access_token
 from app.db.models import User
 from app.schemas.auth import LoginRequest, RegisterRequest
 from app.schemas.user import UserResponse
-from app.services.auth_service import (
-    DuplicateEmailError,
-    authenticate_user,
-    register_user,
-)
+from app.services.auth_service import authenticate_user, register_user
 
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -26,11 +22,6 @@ def register(
 ) -> dict[str, str | UserResponse]:
     try:
         user = register_user(db, request)
-    except DuplicateEmailError:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email address is already registered",
-        ) from None
     except IntegrityError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

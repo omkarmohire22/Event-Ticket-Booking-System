@@ -1,8 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.router import api_router
 from app.config.settings import settings
+from app.errors import AppError
 
 app = FastAPI(title="Event Ticket Booking API")
 app.add_middleware(
@@ -13,6 +15,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(api_router)
+
+
+@app.exception_handler(AppError)
+async def handle_app_error(_request: Request, error: AppError) -> JSONResponse:
+    return JSONResponse(
+        status_code=error.status_code,
+        content={"detail": error.detail},
+    )
 
 
 @app.get("/health")

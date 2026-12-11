@@ -1,8 +1,7 @@
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi import Query
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.config.database import get_db
@@ -17,12 +16,6 @@ from app.schemas.booking import (
     BookingResponse,
 )
 from app.services.booking_service import (
-    BookingAlreadyCancelledError,
-    BookingNotFoundError,
-    BookingOwnershipError,
-    EventNotFoundError,
-    EventStartedError,
-    InsufficientSeatsError,
     cancel_booking,
     create_booking,
     get_admin_booking_summary,
@@ -42,14 +35,7 @@ def book_event(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> BookingResponse:
-    try:
-        booking = create_booking(db, current_user, event_id, request.tickets)
-    except EventNotFoundError:
-        raise HTTPException(status_code=404, detail="Event not found") from None
-    except EventStartedError:
-        raise HTTPException(status_code=409, detail="Event has already started") from None
-    except InsufficientSeatsError:
-        raise HTTPException(status_code=409, detail="Not enough tickets available") from None
+    booking = create_booking(db, current_user, event_id, request.tickets)
 
     return BookingResponse(
         id=booking.id,
@@ -153,18 +139,7 @@ def cancel(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> BookingCancelResponse:
-    try:
-        _booking, tickets_restored = cancel_booking(db, current_user, booking_id)
-    except BookingNotFoundError:
-        raise HTTPException(status_code=404, detail="Booking not found") from None
-    except BookingOwnershipError:
-        raise HTTPException(status_code=403, detail="You cannot cancel another user's booking") from None
-    except BookingAlreadyCancelledError:
-        raise HTTPException(status_code=409, detail="Booking is already cancelled") from None
-    except EventStartedError:
-        raise HTTPException(status_code=409, detail="Cancellation is not allowed after the event starts") from None
-    except EventNotFoundError:
-        raise HTTPException(status_code=404, detail="Event not found") from None
+    _booking, tickets_restored = cancel_booking(db, current_user, booking_id)
 
     return BookingCancelResponse(
         message="Booking cancelled successfully",

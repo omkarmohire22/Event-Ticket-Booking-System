@@ -1,13 +1,15 @@
 from sqlalchemy.orm import Session
 
 from app.db.models import User
+from app.errors import AppError
 from app.repositories.auth_repository import get_user_by_email, save_user
 from app.schemas.auth import LoginRequest, RegisterRequest
 from app.utils.security import get_password_hash, verify_password
 
 
-class DuplicateEmailError(Exception):
-    pass
+class DuplicateEmailError(AppError):
+    status_code = 409
+    detail = "Email address is already registered"
 
 
 def register_user(db: Session, request: RegisterRequest) -> User:

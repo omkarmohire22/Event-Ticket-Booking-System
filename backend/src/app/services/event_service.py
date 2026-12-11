@@ -4,6 +4,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.db.models import Event
+from app.errors import AppError
 from app.repositories.event_repository import (
     commit_event,
     delete_event as remove_event,
@@ -17,20 +18,24 @@ from app.repositories.event_repository import (
 from app.schemas.event import EventCreate
 
 
-class DuplicateEventCodeError(Exception):
-    pass
+class DuplicateEventCodeError(AppError):
+    status_code = 409
+    detail = "Event code already exists"
 
 
-class EventNotFoundError(Exception):
-    pass
+class EventNotFoundError(AppError):
+    status_code = 404
+    detail = "Event not found"
 
 
-class EventHasBookingsError(Exception):
-    pass
+class EventHasBookingsError(AppError):
+    status_code = 409
+    detail = "This event cannot be deleted because booking records exist."
 
 
-class InvalidSeatCapacityError(Exception):
-    pass
+class InvalidSeatCapacityError(AppError):
+    status_code = 422
+    detail = "Total seats cannot be below the booked seat count"
 
 
 def utc_now() -> datetime:
