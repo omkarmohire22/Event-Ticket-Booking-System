@@ -4,7 +4,7 @@ from typing import Any
 import jwt
 from pwdlib import PasswordHash
 
-from app.core.config import settings
+from app.config.settings import settings
 
 
 password_hash = PasswordHash.recommended()

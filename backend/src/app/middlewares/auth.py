@@ -4,9 +4,9 @@ from jwt import InvalidTokenError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token
+from app.config.database import get_db
+from app.utils.security import decode_access_token
 from app.db.models import User
-from app.db.session import get_db
 
 
 bearer_scheme = HTTPBearer(auto_error=False)

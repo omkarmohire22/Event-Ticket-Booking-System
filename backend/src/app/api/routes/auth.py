@@ -2,11 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
-from app.core.dependencies import require_admin, get_current_user
-from app.core.security import create_access_token
+from app.config.database import get_db
+from app.config.settings import settings
+from app.middlewares.auth import require_admin, get_current_user
+from app.utils.security import create_access_token
 from app.db.models import User
-from app.db.session import get_db
 from app.schemas.auth import LoginRequest, RegisterRequest
 from app.schemas.user import UserResponse
 from app.services.auth_service import (

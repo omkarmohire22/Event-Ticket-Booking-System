@@ -1,9 +1,9 @@
 from sqlalchemy.orm import Session
 
-from app.core.security import get_password_hash, verify_password
 from app.db.models import User
 from app.repositories.auth_repository import get_user_by_email, save_user
 from app.schemas.auth import LoginRequest, RegisterRequest
+from app.utils.security import get_password_hash, verify_password
 
 
 class DuplicateEmailError(Exception):

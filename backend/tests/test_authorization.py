@@ -6,7 +6,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
 from app.db.models import User
-from app.db.session import get_db
+from app.config.database import get_db
 from app.main import app
 
 

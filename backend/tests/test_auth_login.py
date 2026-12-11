@@ -5,9 +5,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
-from app.db.session import get_db
+from app.config.database import get_db
 from app.main import app
-from app.core.config import settings
+from app.config.settings import settings
 
 
 @pytest.fixture

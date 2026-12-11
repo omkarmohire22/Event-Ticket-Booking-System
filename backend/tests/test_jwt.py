@@ -3,7 +3,7 @@ from datetime import timedelta
 from jwt import InvalidTokenError
 import pytest
 
-from app.core.security import create_access_token, decode_access_token
+from app.utils.security import create_access_token, decode_access_token
 
 
 def test_created_token_contains_user_identity():

@@ -7,10 +7,10 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from app.core.security import create_access_token
+from app.utils.security import create_access_token
 from app.db.base import Base
 from app.db.models import Booking, Event, User
-from app.db.session import get_db
+from app.config.database import get_db
 from app.main import app
 
 

@@ -5,9 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi import Query
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user, require_admin
+from app.config.database import get_db
+from app.middlewares.auth import get_current_user, require_admin
 from app.db.models import User
-from app.db.session import get_db
 from app.schemas.booking import (
     AdminBookingListResponse,
     AdminBookingResponse,
