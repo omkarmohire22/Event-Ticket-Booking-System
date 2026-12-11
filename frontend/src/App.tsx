@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   BrowserRouter,
   Link,
@@ -6,8 +6,6 @@ import {
   Route,
   Routes,
   useLocation,
-  useNavigate,
-  useParams,
 } from "react-router-dom";
 import { Brand } from "./components/Brand";
 import {
@@ -19,7 +17,8 @@ import {
   type EventInput,
   type User,
 } from "./api";
-import { CARD_IMAGES } from "./constants/eventImages";
+import { EventDetailsPage } from "./pages/events/EventDetailsPage";
+import { EventsPage } from "./pages/events/EventsPage";
 import { LoginPage } from "./pages/auth/LoginPage";
 import { RegisterPage } from "./pages/auth/RegisterPage";
 import type { AuthState } from "./types/auth";
@@ -154,201 +153,6 @@ export default function App() {
         <Route path="*" element={<AppShell auth={auth} onLogout={logout}><ErrorPage mode="404" /></AppShell>} />
       </Routes>
     </BrowserRouter>
-  );
-}
-
-function EventsPage({ auth }: Readonly<{ auth: AuthState }>) {
-  const navigate = useNavigate();
-  const [events, setEvents] = useState<Event[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [minPrice, setMinPrice] = useState("");
-  const [maxPrice, setMaxPrice] = useState("");
-
-  async function loadEvents() {
-    setLoading(true);
-    setError("");
-    try {
-      const hasFilters = Boolean(query.trim() || startDate || endDate || minPrice || maxPrice || category !== "All");
-      if (auth && hasFilters) {
-        const result = await api.searchEvents({
-          name: query.trim() || undefined,
-          category: category === "All" ? undefined : category,
-          start_date: startDate || undefined,
-          end_date: endDate || undefined,
-          min_price: minPrice ? Number(minPrice) : undefined,
-          max_price: maxPrice ? Number(maxPrice) : undefined,
-        }, auth.token);
-        setEvents(result.events);
-      } else {
-        setEvents(await api.events(auth?.token ?? ""));
-      }
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void loadEvents();
-  }, [auth?.token, category, startDate, endDate, minPrice, maxPrice]);
-
-  const filteredEvents = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    return events.filter((event) =>
-      (category === "All" || event.category.toLowerCase() === category.toLowerCase()) &&
-      (!normalized || [event.name, event.venue, event.category, event.event_code].some((value) => value.toLowerCase().includes(normalized))),
-    );
-  }, [events, query, category]);
-
-  return (
-    <>
-      <section className="events-hero">
-        <div className="events-hero-inner">
-          <div><h1>Discover live events near you</h1><p>Browse upcoming concerts, conferences, sports matchups, and theatre shows with live seat counts.</p></div>
-          <form className="event-search" onSubmit={(event) => { event.preventDefault(); void loadEvents(); }}>
-            <div><span className="material-symbols-outlined">search</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by event name or venue..." /></div>
-            <button className="button secondary" type="submit">Search</button>
-          </form>
-        </div>
-      </section>
-      <main className="events-main">
-        <section className="filter-bar" aria-label="Event filters">
-          <div className="category-chips">
-            {["All", "Concert", "Conference", "Sports", "Theatre"].map((item) => (
-              <button key={item} type="button" className={category === item ? "chip active" : "chip"} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>
-            ))}
-          </div>
-          <div className="advanced-filters">
-            <label>From<input type="date" max={endDate || undefined} value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
-            <label>To<input type="date" min={startDate || undefined} value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label>
-            <label>Min price (₹)<input type="number" min="0" max={maxPrice || undefined} step="0.01" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} /></label>
-            <label>Max price (₹)<input type="number" min={minPrice || 0} step="0.01" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} /></label>
-            {(startDate || endDate || minPrice || maxPrice) && (
-              <button className="clear-filter" type="button" onClick={() => { setStartDate(""); setEndDate(""); setMinPrice(""); setMaxPrice(""); }}>Clear filters</button>
-            )}
-          </div>
-        </section>
-        <div className="section-title"><div><h2>Upcoming events</h2><span className="count-badge">{filteredEvents.length} events</span></div></div>
-        {error && <div className="error-banner standalone" role="alert"><span className="material-symbols-outlined">error</span><div><strong>Events are unavailable</strong><span>{error}</span></div><button className="button outline" type="button" onClick={() => void loadEvents()}>Try again</button></div>}
-        {loading ? (
-          <div className="event-grid">{[1, 2, 3, 4].map((item) => <div className="event-card skeleton-card" key={item}><div /><div><i /><i /><i /></div></div>)}</div>
-        ) : filteredEvents.length ? (
-          <div className="event-grid">
-            {filteredEvents.map((event, index) => {
-              const started = new Date(event.date_time).getTime() <= Date.now();
-              const soldOut = event.available_seats <= 0;
-              return (
-                <article className={soldOut ? "event-card sold-out" : "event-card"} key={event.id}>
-                  <button className="event-card-image" type="button" onClick={() => navigate(`/events/${event.id}`)} aria-label={`View ${event.name}`}>
-                    <img src={CARD_IMAGES[index % CARD_IMAGES.length]} alt="" />
-                  </button>
-                  <div className="event-card-body">
-                    <div className="event-card-meta"><span className={`category-badge ${categoryClass(event.category)}`}>{event.category}</span>{soldOut ? <span className="seat-badge sold">Sold out</span> : started ? <span className="seat-badge">Started</span> : <span className="seat-badge available">{event.available_seats} seats left</span>}</div>
-                    <h3>{event.name}</h3>
-                    <p>{event.venue}</p>
-                    <p className="event-date">{formatDate(event.date_time)}</p>
-                  </div>
-                  <footer><strong>From {formatCurrency(event.ticket_price)}</strong><button className="button primary" type="button" disabled={soldOut || started} onClick={() => navigate(`/events/${event.id}`)}>{soldOut ? "Sold out" : started ? "Started" : "Book"}</button></footer>
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <section className="empty-state"><span className="material-symbols-outlined">confirmation_number</span><h3>{events.length ? "No matching events" : "No upcoming events"}</h3><p>{events.length ? "Try another search or category." : "The next great plan is on its way. Check back soon."}</p>{auth?.user.role === "ADMIN" && <Link className="button primary" to="/admin">Manage events</Link>}</section>
-        )}
-      </main>
-    </>
-  );
-}
-
-function EventDetailsPage({ auth }: Readonly<{ auth: AuthState }>) {
-  const { eventId } = useParams();
-  const navigate = useNavigate();
-  const [event, setEvent] = useState<Event | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [quantity, setQuantity] = useState(1);
-  const [booking, setBooking] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
-
-  useEffect(() => {
-    if (!auth || !eventId) return;
-    api.events(auth.token)
-      .then((events) => setEvent(events.find((item) => item.id === Number(eventId)) ?? null))
-      .catch((caught) => setError(errorMessage(caught)))
-      .finally(() => setLoading(false));
-  }, [auth, eventId]);
-
-  async function confirmBooking() {
-    if (!auth || !event) return;
-    setBooking(true);
-    setError("");
-    try {
-      const booking = await api.book(event.id, quantity, auth.token);
-      setModalOpen(false);
-      navigate("/booking-confirmation", { state: { booking } });
-    } catch (caught) {
-      setError(errorMessage(caught));
-      try {
-        const latestEvents = await api.events(auth.token);
-        const latestEvent = latestEvents.find((item) => item.id === event.id);
-        if (latestEvent) setEvent(latestEvent);
-      } catch {
-        // Keep the original booking error visible while preserving the event details.
-      }
-    } finally {
-      setBooking(false);
-    }
-  }
-
-  if (loading) return <main className="events-main"><div className="loading-state"><span className="spinner" />Loading event...</div></main>;
-  if (!event) return <main className="events-main"><section className="empty-state"><h3>Event not found</h3><Link className="button primary" to="/events">Back to events</Link></section></main>;
-
-  const total = Number(event.ticket_price) * quantity;
-  const started = new Date(event.date_time).getTime() <= Date.now();
-  const bookingDisabled = event.available_seats <= 0 || started;
-  return (
-    <main className="events-main detail-main">
-      <Link className="back-link" to="/events"><span className="material-symbols-outlined">arrow_back</span>Back to events</Link>
-      <div className="detail-banner">
-        <img src={CARD_IMAGES[event.id % CARD_IMAGES.length]} alt={`${event.name} stage`} />
-        <div><span className={`category-badge ${categoryClass(event.category)}`}>{event.category}</span><h1>{event.name}</h1></div>
-      </div>
-      <div className="detail-grid">
-        <section className="detail-info">
-          <div className="detail-facts">
-            <div><span className="detail-icon"><span className="material-symbols-outlined">calendar_month</span></span><div><p>Date &amp; time</p><strong>{formatDate(event.date_time)}</strong></div></div>
-            <div><span className="detail-icon"><span className="material-symbols-outlined">location_on</span></span><div><p>Venue</p><strong>{event.venue}</strong></div></div>
-          </div>
-          <div><h2>About this event</h2><p>Experience {event.name} live at {event.venue}. Digital tickets are confirmed instantly and live seat availability is updated after every booking.</p></div>
-        </section>
-        <aside className="booking-panel">
-          <div><p>Price per ticket</p><strong>{formatCurrency(event.ticket_price)}</strong></div>
-          <span className={event.available_seats <= 3 ? "seat-badge warning" : "seat-badge available"}>{event.available_seats} seats left</span>
-          <button className="button primary full" type="button" disabled={bookingDisabled} onClick={() => setModalOpen(true)}>{event.available_seats <= 0 ? "Sold out" : started ? "Started" : "Book tickets"}</button>
-          <small>Instant confirmation · Secure booking</small>
-        </aside>
-      </div>
-      {modalOpen && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setModalOpen(false)}>
-          <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="booking-title">
-            <header><div><h2 id="booking-title">Book tickets</h2><p>{event.name} · {formatDate(event.date_time)}</p></div><button className="icon-button" type="button" aria-label="Close" onClick={() => setModalOpen(false)}><span className="material-symbols-outlined">close</span></button></header>
-            {error && <div className="error-banner compact" role="alert"><span className="material-symbols-outlined">error</span><span>{error}</span></div>}
-            <div className="booking-price"><span>Price per ticket</span><strong>{formatCurrency(event.ticket_price)}</strong></div>
-            <div className="quantity-row"><span>Quantity</span><div className="stepper"><button type="button" aria-label="Decrease quantity" onClick={() => setQuantity((value) => Math.max(1, value - 1))}><span className="material-symbols-outlined">remove</span></button><span>{quantity}</span><button type="button" aria-label="Increase quantity" onClick={() => setQuantity((value) => Math.min(event.available_seats, value + 1))}><span className="material-symbols-outlined">add</span></button></div></div>
-            {quantity >= event.available_seats && <div className="error-banner compact" role="alert"><span className="material-symbols-outlined">error</span><span>Only {event.available_seats} seats left for this event</span></div>}
-            <div className="total-row"><span>Total amount</span><strong>{formatCurrency(total)}</strong></div>
-            <footer><button className="button outline" type="button" onClick={() => setModalOpen(false)}>Cancel</button><button className="button primary" type="button" disabled={booking || quantity < 1 || quantity > event.available_seats} onClick={() => void confirmBooking()}>{booking ? "Booking..." : "Confirm booking"}</button></footer>
-          </section>
-        </div>
-      )}
-    </main>
   );
 }
 
