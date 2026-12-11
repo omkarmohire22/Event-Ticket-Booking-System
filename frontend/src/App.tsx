@@ -18,18 +18,13 @@ import {
   type EventInput,
   type User,
 } from "./api";
+import { CARD_IMAGES } from "./constants/eventImages";
+import type { AuthState } from "./types/auth";
 import { formatCurrency } from "./utils/formatCurrency";
-
-type AuthState = { token: string; user: User } | null;
+import { categoryClass, errorMessage, formatDate } from "./utils/presentation";
 
 const TOKEN_KEY = "gather.access-token";
 const USER_KEY = "gather.user";
-const CARD_IMAGES = [
-  "https://lh3.googleusercontent.com/aida/ALJJyrDJyFnRB1hOqe_yJEor0ydr29xwCztdB78PTdTXsblG4KkuyFLdpFvA6T_MDycyg8V0B0uge4kzRRgock8GI7lySKITyWCkqnoq94atRh6RL_refy_4f3nzDBxJuxlMO95tfmAxh-eAqNz1BjH9y_dTEw3LdjU4jH_SZebRCNXkl7kwM3nAMtEfmHWzQDxPuOMRB-NS3MfeVdQlq710dT_Om7ghYOvQo6MpNQzPLsGcye7-R4iEUA",
-  "https://lh3.googleusercontent.com/aida/ALJJyrDal_sLJIT2tPYh1TPv_DzNu5fjf5wFePRmtIrVhfnRJuOx8w0K-SN9quiUiI_Ex-xH1bscibR6EGTmF1n6O0C51JpQKJgHXmvqeRo7RTAeQTHgVEZk6IIwlkUdFVQtLhhx_gartMgT2AMSUD1VhVLxvvf3uT_LQeqrJjLrHbfo1FCBWdfcUQBw4JNe8AW6_AMxgY_PPWbafswh08ovK2wmlxUl2fLbde2pykVWThC_qy5MzxmMoJ0YtA",
-  "https://lh3.googleusercontent.com/aida/ALJJyrD8hhrIGB4FqYdlv4FFo38WrNbYDEMm5EOH_KINiznXYCkIuTDl_bSaUPVBsz-euIs8t71eHqymMWEr-XfRLGb7x2SFPIHNfSTEKtiNKUw7ChcnYnhe_s3VmU7Bah0x7vRQUejoqrH-jy794EegVe1o59ekoyWC7AFs4WqGUs8lG8_2JS7qdgEWolbelf0IG18qdrk5LOmoAfaYBTCDztlp1ssffsCgPC3vJHpfLF0aJm2T",
-  "https://lh3.googleusercontent.com/aida/ALJJyrDRcwYKNYU3u8Pja72MOQNrdEPEn2_yc6nIiES_OImKqHfl22_HGV7XAWNNvv7hoTF4MEOI6-2VXtnhrk2HBcCVMqu8HRSfUiGa-sTtnyWL8KVbxHthzBMZp7cA5-mva5f3ootLuzB7ELFZ-9G9vOQBR_wT_-n1SKZIepWQSeYR-OLI_h1DbDH3zCpCBzd37Qy9Y2OEiPdaQpO8w-969DAvcSKHqEqsAcWXHIugsTHzR34pWhHn2w",
-];
 
 function readSavedAuth(): AuthState {
   try {
@@ -39,24 +34,6 @@ function readSavedAuth(): AuthState {
   } catch {
     return null;
   }
-}
-
-function formatDate(value: string, includeTime = true): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Date to be announced";
-  return new Intl.DateTimeFormat("en-US", includeTime
-    ? { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }
-    : { month: "short", day: "numeric", year: "numeric" }).format(date);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Something went wrong.";
-}
-
-function categoryClass(category: string): string {
-  return ["concert", "conference", "sports", "theatre"].includes(category.toLowerCase())
-    ? category.toLowerCase()
-    : "concert";
 }
 
 function Brand() {
@@ -487,6 +464,8 @@ function EventDetailsPage({ auth }: Readonly<{ auth: AuthState }>) {
   if (!event) return <main className="events-main"><section className="empty-state"><h3>Event not found</h3><Link className="button primary" to="/events">Back to events</Link></section></main>;
 
   const total = Number(event.ticket_price) * quantity;
+  const started = new Date(event.date_time).getTime() <= Date.now();
+  const bookingDisabled = event.available_seats <= 0 || started;
   return (
     <main className="events-main detail-main">
       <Link className="back-link" to="/events"><span className="material-symbols-outlined">arrow_back</span>Back to events</Link>
@@ -505,7 +484,7 @@ function EventDetailsPage({ auth }: Readonly<{ auth: AuthState }>) {
         <aside className="booking-panel">
           <div><p>Price per ticket</p><strong>{formatCurrency(event.ticket_price)}</strong></div>
           <span className={event.available_seats <= 3 ? "seat-badge warning" : "seat-badge available"}>{event.available_seats} seats left</span>
-          <button className="button primary full" type="button" disabled={event.available_seats <= 0} onClick={() => setModalOpen(true)}>{event.available_seats <= 0 ? "Sold out" : "Book tickets"}</button>
+          <button className="button primary full" type="button" disabled={bookingDisabled} onClick={() => setModalOpen(true)}>{event.available_seats <= 0 ? "Sold out" : started ? "Started" : "Book tickets"}</button>
           <small>Instant confirmation · Secure booking</small>
         </aside>
       </div>
