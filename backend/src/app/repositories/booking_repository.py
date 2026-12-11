@@ -8,9 +8,7 @@ from app.db.models import Booking, Event, User
 
 
 def get_booking_for_update(db: Session, booking_id: int) -> Booking | None:
-    return db.scalar(
-        select(Booking).where(Booking.id == booking_id).with_for_update()
-    )
+    return db.scalar(select(Booking).where(Booking.id == booking_id).with_for_update())
 
 
 def list_bookings_for_user(db: Session, user_id: int) -> list[Booking]:
@@ -39,13 +37,11 @@ def list_admin_bookings(
         conditions.append(Booking.status == status)
     if start_date:
         conditions.append(
-            Booking.booked_at
-            >= datetime.combine(start_date, time.min, tzinfo=timezone.utc)
+            Booking.booked_at >= datetime.combine(start_date, time.min, tzinfo=timezone.utc)
         )
     if end_date:
         conditions.append(
-            Booking.booked_at
-            <= datetime.combine(end_date, time.max, tzinfo=timezone.utc)
+            Booking.booked_at <= datetime.combine(end_date, time.max, tzinfo=timezone.utc)
         )
     if search:
         pattern = f"%{search.strip()}%"
@@ -58,14 +54,10 @@ def list_admin_bookings(
             )
         )
 
-    joins = (
-        Booking.__table__
-        .join(User.__table__, Booking.user_id == User.id)
-        .join(Event.__table__, Booking.event_id == Event.id)
+    joins = Booking.__table__.join(User.__table__, Booking.user_id == User.id).join(
+        Event.__table__, Booking.event_id == Event.id
     )
-    total = db.scalar(
-        select(func.count(Booking.id)).select_from(joins).where(*conditions)
-    ) or 0
+    total = db.scalar(select(func.count(Booking.id)).select_from(joins).where(*conditions)) or 0
     rows = db.execute(
         select(Booking, User, Event)
         .join(User, Booking.user_id == User.id)
@@ -82,12 +74,8 @@ def get_admin_booking_summary(
     db: Session,
 ) -> tuple[int, int, int, Decimal]:
     total = db.scalar(select(func.count(Booking.id))) or 0
-    confirmed = db.scalar(
-        select(func.count(Booking.id)).where(Booking.status == "CONFIRMED")
-    ) or 0
-    cancelled = db.scalar(
-        select(func.count(Booking.id)).where(Booking.status == "CANCELLED")
-    ) or 0
+    confirmed = db.scalar(select(func.count(Booking.id)).where(Booking.status == "CONFIRMED")) or 0
+    cancelled = db.scalar(select(func.count(Booking.id)).where(Booking.status == "CANCELLED")) or 0
     confirmed_value = db.scalar(
         select(func.sum(Booking.total_price)).where(Booking.status == "CONFIRMED")
     ) or Decimal("0.00")

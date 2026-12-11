@@ -7,6 +7,8 @@ from app.db.models import Booking, Event, User
 from app.errors import AppError
 from app.repositories.booking_repository import (
     get_admin_booking_summary as load_admin_booking_summary,
+)
+from app.repositories.booking_repository import (
     get_booking_for_update,
     list_admin_bookings,
     list_bookings_for_user,
@@ -76,6 +78,7 @@ def create_booking(db: Session, current_user: User, event_id: int, tickets: int)
     event.available_seats -= tickets
     return save_booking(db, booking)
 
+
 def get_user_bookings(db: Session, current_user: User) -> list[Booking]:
     return list_bookings_for_user(db, current_user.id)
 
@@ -100,8 +103,10 @@ def get_admin_bookings(
         search=search,
     )
 
+
 def get_admin_booking_summary(db: Session) -> tuple[int, int, int, Decimal]:
     return load_admin_booking_summary(db)
+
 
 def cancel_booking(db: Session, current_user: User, booking_id: int) -> tuple[Booking, int]:
     booking = get_booking_for_update(db, booking_id)
@@ -119,9 +124,7 @@ def cancel_booking(db: Session, current_user: User, booking_id: int) -> tuple[Bo
         raise EventNotFoundError
 
     if _as_aware(event.date_time) <= utc_now():
-        raise EventStartedError(
-            "Cancellation is not allowed after the event starts"
-        )
+        raise EventStartedError("Cancellation is not allowed after the event starts")
 
     tickets_restored = booking.tickets
     event.available_seats = min(event.total_seats, event.available_seats + tickets_restored)

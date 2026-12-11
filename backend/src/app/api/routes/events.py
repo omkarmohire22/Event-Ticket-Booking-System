@@ -6,8 +6,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config.database import get_db
-from app.middlewares.auth import get_current_user, require_admin
 from app.db.models import User
+from app.middlewares.auth import get_current_user, require_admin
 from app.schemas.event import (
     AddSeatsRequest,
     AddSeatsResponse,
@@ -24,7 +24,6 @@ from app.services.event_service import (
     search_events,
     update_event,
 )
-
 
 router = APIRouter(prefix="/events", tags=["events"])
 
@@ -51,7 +50,9 @@ def upcoming(
     _current_user: User = Depends(get_current_user),
 ) -> EventListResponse:
     total, events = get_event_list(db, page, page_size)
-    return EventListResponse(total=total, events=[EventResponse.model_validate(event) for event in events])
+    return EventListResponse(
+        total=total, events=[EventResponse.model_validate(event) for event in events]
+    )
 
 
 @router.get("/search", response_model=EventListResponse)
@@ -74,15 +75,9 @@ def search(
         raise HTTPException(status_code=422, detail="Minimum price cannot exceed maximum price")
 
     start_datetime = (
-        datetime.combine(start_date, time.min, tzinfo=timezone.utc)
-        if start_date
-        else None
+        datetime.combine(start_date, time.min, tzinfo=timezone.utc) if start_date else None
     )
-    end_datetime = (
-        datetime.combine(end_date, time.max, tzinfo=timezone.utc)
-        if end_date
-        else None
-    )
+    end_datetime = datetime.combine(end_date, time.max, tzinfo=timezone.utc) if end_date else None
     total, events = search_events(
         db,
         name=name,
@@ -95,7 +90,9 @@ def search(
         page=page,
         page_size=page_size,
     )
-    return EventListResponse(total=total, events=[EventResponse.model_validate(event) for event in events])
+    return EventListResponse(
+        total=total, events=[EventResponse.model_validate(event) for event in events]
+    )
 
 
 @router.put("/{event_id}", response_model=EventResponse)

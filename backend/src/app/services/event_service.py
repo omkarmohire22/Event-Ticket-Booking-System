@@ -7,13 +7,15 @@ from app.db.models import Event
 from app.errors import AppError
 from app.repositories.event_repository import (
     commit_event,
-    delete_event as remove_event,
     event_has_bookings,
     find_event_by_code,
     get_event_for_update,
     list_upcoming_events,
     save_event,
     search_upcoming_events,
+)
+from app.repositories.event_repository import (
+    delete_event as remove_event,
 )
 from app.schemas.event import EventCreate
 
@@ -59,6 +61,7 @@ def create_event(db: Session, request: EventCreate) -> Event:
     )
     return save_event(db, event)
 
+
 def get_event_list(db: Session, page: int, page_size: int) -> tuple[int, list[Event]]:
     return list_upcoming_events(
         db,
@@ -95,6 +98,7 @@ def search_events(
         limit=page_size,
     )
 
+
 def update_event(db: Session, event_id: int, values: dict) -> Event:
     event = get_event_for_update(db, event_id)
     if event is None:
@@ -121,6 +125,7 @@ def update_event(db: Session, event_id: int, values: dict) -> Event:
 
     return commit_event(db, event)
 
+
 def delete_event(db: Session, event_id: int) -> None:
     event = get_event_for_update(db, event_id)
     if event is None:
@@ -130,6 +135,7 @@ def delete_event(db: Session, event_id: int) -> None:
         raise EventHasBookingsError
 
     remove_event(db, event)
+
 
 def add_seats(db: Session, event_id: int, seats: int) -> Event:
     event = get_event_for_update(db, event_id)

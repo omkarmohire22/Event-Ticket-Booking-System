@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Booking, Event
@@ -20,9 +20,7 @@ def find_event_by_code(
 
 
 def get_event_for_update(db: Session, event_id: int) -> Event | None:
-    return db.scalar(
-        select(Event).where(Event.id == event_id).with_for_update()
-    )
+    return db.scalar(select(Event).where(Event.id == event_id).with_for_update())
 
 
 def list_upcoming_events(
@@ -80,9 +78,7 @@ def search_upcoming_events(
     total = db.scalar(select(func.count()).select_from(statement.subquery()))
     events = list(
         db.scalars(
-            statement.order_by(Event.date_time.asc(), Event.id.asc())
-            .offset(offset)
-            .limit(limit)
+            statement.order_by(Event.date_time.asc(), Event.id.asc()).offset(offset).limit(limit)
         )
     )
     return int(total or 0), events
@@ -103,11 +99,7 @@ def commit_event(db: Session, event: Event) -> Event:
 
 def event_has_bookings(db: Session, event_id: int) -> bool:
     return bool(
-        db.scalar(
-            select(func.count())
-            .select_from(Booking)
-            .where(Booking.event_id == event_id)
-        )
+        db.scalar(select(func.count()).select_from(Booking).where(Booking.event_id == event_id))
     )
 
 

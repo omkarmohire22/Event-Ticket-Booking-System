@@ -4,13 +4,12 @@ from sqlalchemy.orm import Session
 
 from app.config.database import get_db
 from app.config.settings import settings
-from app.middlewares.auth import require_admin, get_current_user
-from app.utils.security import create_access_token
 from app.db.models import User
+from app.middlewares.auth import get_current_user, require_admin
 from app.schemas.auth import LoginRequest, RegisterRequest
 from app.schemas.user import UserResponse
 from app.services.auth_service import authenticate_user, register_user
-
+from app.utils.security import create_access_token
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 

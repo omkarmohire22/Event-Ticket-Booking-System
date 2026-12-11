@@ -26,6 +26,7 @@ def register_user(db: Session, request: RegisterRequest) -> User:
     )
     return save_user(db, user)
 
+
 def authenticate_user(db: Session, request: LoginRequest) -> User | None:
     user = get_user_by_email(db, str(request.email))
     if user is None:

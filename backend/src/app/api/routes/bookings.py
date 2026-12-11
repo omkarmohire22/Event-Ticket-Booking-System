@@ -1,12 +1,12 @@
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.config.database import get_db
-from app.middlewares.auth import get_current_user, require_admin
 from app.db.models import User
+from app.middlewares.auth import get_current_user, require_admin
 from app.schemas.booking import (
     AdminBookingListResponse,
     AdminBookingResponse,
@@ -23,12 +23,13 @@ from app.services.booking_service import (
     get_user_bookings,
 )
 
-
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 event_router = APIRouter(prefix="/events", tags=["bookings"])
 
 
-@event_router.post("/{event_id}/book", status_code=status.HTTP_201_CREATED, response_model=BookingResponse)
+@event_router.post(
+    "/{event_id}/book", status_code=status.HTTP_201_CREATED, response_model=BookingResponse
+)
 def book_event(
     event_id: int,
     request: BookingCreate,

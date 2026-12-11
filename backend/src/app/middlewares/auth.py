@@ -5,9 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config.database import get_db
-from app.utils.security import decode_access_token
 from app.db.models import User
-
+from app.utils.security import decode_access_token
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
