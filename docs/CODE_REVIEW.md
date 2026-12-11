@@ -79,6 +79,11 @@ behavior is not exercised by that suite.
 
 ### Medium
 
+- **Development test dependencies have known advisories.** `npm audit` reports
+  three vulnerabilities in the Vitest development dependency tree (one moderate,
+  two critical); `npm audit --omit=dev` reports none. Upgrade the affected test
+  tooling and rerun the frontend suite before treating the development toolchain
+  as clean.
 - **No PostgreSQL concurrency integration test.** Booking and cancellation use
   `SELECT ... FOR UPDATE`, but current tests run against SQLite, where these
   row locks are not validated. Add an integration test that races seat
