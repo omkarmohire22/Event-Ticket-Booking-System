@@ -9,6 +9,7 @@ import {
   useNavigate,
   useParams,
 } from "react-router-dom";
+import { Brand } from "./components/Brand";
 import {
   api,
   ApiError,
@@ -19,6 +20,8 @@ import {
   type User,
 } from "./api";
 import { CARD_IMAGES } from "./constants/eventImages";
+import { LoginPage } from "./pages/auth/LoginPage";
+import { RegisterPage } from "./pages/auth/RegisterPage";
 import type { AuthState } from "./types/auth";
 import { formatCurrency } from "./utils/formatCurrency";
 import { categoryClass, errorMessage, formatDate } from "./utils/presentation";
@@ -34,15 +37,6 @@ function readSavedAuth(): AuthState {
   } catch {
     return null;
   }
-}
-
-function Brand() {
-  return (
-    <Link className="brand" to="/events" aria-label="TicketNest home">
-      <span className="brand-mark"><span className="material-symbols-outlined">confirmation_number</span></span>
-      <span>TicketNest</span>
-    </Link>
-  );
 }
 
 function Header({ auth, onLogout }: Readonly<{ auth: AuthState; onLogout: () => void }>) {
@@ -112,24 +106,6 @@ function AdminRoute({ auth, children }: Readonly<{ auth: AuthState; children: Re
   return auth.user.role === "ADMIN" ? <>{children}</> : <Navigate to="/forbidden" replace />;
 }
 
-function BrandPanel({ mode }: Readonly<{ mode: "login" | "register" }>) {
-  return (
-    <section className="auth-brand-panel">
-      <img className="auth-brand-image" src={CARD_IMAGES[0]} alt="" />
-      <div className="auth-brand-overlay" />
-      <div className="auth-brand-logo"><Brand /></div>
-      <div className="auth-brand-copy">
-        <span className="auth-kicker">{mode === "login" ? "Live events, instant seats" : "Zero hidden fees"}</span>
-        <h1>{mode === "login" ? "Front-row access to every moment worth showing up for." : "Create your account and book in under sixty seconds."}</h1>
-        <p>{mode === "login"
-          ? "Discover concerts, tech conferences, championship games, and theatre premieres with transparent seat counts and instant digital tickets."
-          : "Save your favorite venues, track live seat availability, and manage upcoming bookings from any device."}</p>
-      </div>
-      <p className="auth-trust">{mode === "login" ? "Trusted by 120,000+ eventgoers and 450+ independent venues." : "Instant mobile entry · Verified venue partners"}</p>
-    </section>
-  );
-}
-
 export default function App() {
   const [auth, setAuth] = useState<AuthState>(readSavedAuth);
 
@@ -178,135 +154,6 @@ export default function App() {
         <Route path="*" element={<AppShell auth={auth} onLogout={logout}><ErrorPage mode="404" /></AppShell>} />
       </Routes>
     </BrowserRouter>
-  );
-}
-
-function LoginPage({ auth, setAuth }: Readonly<{ auth: AuthState; setAuth: (auth: AuthState) => void }>) {
-  const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  if (auth) return <Navigate to="/events" replace />;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setError("");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("Enter a valid email address.");
-      return;
-    }
-    if (!password) {
-      setError("Enter your password.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const response = await api.login({ email, password });
-      setAuth({ token: response.access_token, user: response.user });
-      navigate(response.user.role === "ADMIN" ? "/admin" : "/events", { replace: true });
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="auth-layout">
-      <BrandPanel mode="login" />
-      <main className="auth-form-panel">
-        <form className="auth-card" onSubmit={submit}>
-          <header><h2>Welcome back</h2><p>Log in to browse upcoming events and manage your tickets.</p></header>
-          {error && <div className="error-banner" role="alert"><span className="material-symbols-outlined">error</span><div><strong>Invalid email or password</strong><span>{error}</span></div></div>}
-          <label className="field">
-            <span>Email address</span>
-            <div className="input-with-icon"><span className="material-symbols-outlined">mail</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></div>
-          </label>
-          <label className="field">
-            <div className="field-label-row"><span>Password</span></div>
-            <div className="input-with-icon">
-              <span className="material-symbols-outlined">lock</span>
-              <input type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required />
-              <button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((show) => !show)}>
-                <span className="material-symbols-outlined">{showPassword ? "visibility_off" : "visibility"}</span>
-              </button>
-            </div>
-          </label>
-          <button className="button primary full" type="submit" disabled={busy}>{busy ? "Logging in..." : "Log in"}</button>
-          <footer>New to TicketNest? <Link to="/register">Create an account</Link></footer>
-        </form>
-      </main>
-    </div>
-  );
-}
-
-function RegisterPage() {
-  const navigate = useNavigate();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setError("");
-    if (name.trim().length < 2) {
-      setError("Enter your full name.");
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("Enter a valid email address.");
-      return;
-    }
-    if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
-      setError("Use at least 8 characters with one uppercase letter and one number.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-    setBusy(true);
-    try {
-      await api.register({ name, email, password });
-      navigate("/login", { replace: true });
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="auth-layout">
-      <BrandPanel mode="register" />
-      <main className="auth-form-panel">
-        <form className="auth-card register-card" onSubmit={submit}>
-          <header><h2>Create account</h2><p>Join TicketNest to book concerts, conferences, sports, and theatre.</p></header>
-          {error && <div className="error-banner" role="alert"><span className="material-symbols-outlined">error</span><div><strong>Please review your details</strong><span>{error}</span></div></div>}
-          <label className="field"><span>Full name</span><input type="text" value={name} onChange={(event) => setName(event.target.value)} placeholder="Enter your full name" required /></label>
-          <label className="field"><span>Email address</span><div className="input-with-icon"><span className="material-symbols-outlined">mail</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></div></label>
-          <label className="field">
-            <span>Password</span>
-            <div className="input-with-icon">
-              <span className="material-symbols-outlined">lock</span>
-              <input type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" required minLength={8} />
-              <button type="button" className="password-toggle" aria-label="Show password" onClick={() => setShowPassword((show) => !show)}><span className="material-symbols-outlined">visibility</span></button>
-            </div>
-            <span className="field-hint">Strong password: at least 8 characters, 1 uppercase, 1 number.</span>
-          </label>
-          <label className="field"><span>Confirm password</span><input type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></label>
-          <button className="button primary full" type="submit" disabled={busy}>{busy ? "Creating account..." : "Create account"}</button>
-          <footer>Already have an account? <Link to="/login">Log in</Link></footer>
-        </form>
-      </main>
-    </div>
   );
 }
 
