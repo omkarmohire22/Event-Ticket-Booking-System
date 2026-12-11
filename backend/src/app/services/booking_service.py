@@ -1,10 +1,17 @@
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Booking, Event, User
+from app.repositories.booking_repository import (
+    get_admin_booking_summary as load_admin_booking_summary,
+    get_booking_for_update,
+    list_admin_bookings,
+    list_bookings_for_user,
+    save_booking,
+)
+from app.repositories.event_repository import get_event_for_update
 
 
 class BookingNotFoundError(Exception):
@@ -40,9 +47,7 @@ def _as_aware(value: datetime) -> datetime:
 
 
 def create_booking(db: Session, current_user: User, event_id: int, tickets: int) -> Booking:
-    event = db.scalar(
-        select(Event).where(Event.id == event_id).with_for_update()
-    )
+    event = get_event_for_update(db, event_id)
     if event is None:
         raise EventNotFoundError
 
@@ -62,26 +67,10 @@ def create_booking(db: Session, current_user: User, event_id: int, tickets: int)
         status="CONFIRMED",
     )
     event.available_seats -= tickets
-    db.add(booking)
-
-    try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-
-    db.refresh(booking)
-    return booking
-
+    return save_booking(db, booking)
 
 def get_user_bookings(db: Session, current_user: User) -> list[Booking]:
-    return list(
-        db.scalars(
-            select(Booking)
-            .where(Booking.user_id == current_user.id)
-            .order_by(Booking.booked_at.desc(), Booking.id.desc())
-        )
-    )
+    return list_bookings_for_user(db, current_user.id)
 
 
 def get_admin_bookings(
@@ -94,66 +83,21 @@ def get_admin_bookings(
     end_date: date | None,
     search: str | None,
 ) -> tuple[int, list[tuple[Booking, User, Event]]]:
-    conditions = []
-    if status:
-        conditions.append(Booking.status == status)
-    if start_date:
-        conditions.append(
-            Booking.booked_at >= datetime.combine(start_date, time.min, tzinfo=timezone.utc)
-        )
-    if end_date:
-        conditions.append(
-            Booking.booked_at <= datetime.combine(end_date, time.max, tzinfo=timezone.utc)
-        )
-    if search:
-        pattern = f"%{search.strip()}%"
-        conditions.append(
-            or_(
-                User.name.ilike(pattern),
-                User.email.ilike(pattern),
-                Event.name.ilike(pattern),
-                Event.event_code.ilike(pattern),
-            )
-        )
-
-    joins = (
-        Booking.__table__
-        .join(User.__table__, Booking.user_id == User.id)
-        .join(Event.__table__, Booking.event_id == Event.id)
+    return list_admin_bookings(
+        db,
+        page=page,
+        page_size=page_size,
+        status=status,
+        start_date=start_date,
+        end_date=end_date,
+        search=search,
     )
-    total = db.scalar(
-        select(func.count(Booking.id)).select_from(joins).where(*conditions)
-    ) or 0
-    rows = db.execute(
-        select(Booking, User, Event)
-        .join(User, Booking.user_id == User.id)
-        .join(Event, Booking.event_id == Event.id)
-        .where(*conditions)
-        .order_by(Booking.booked_at.desc(), Booking.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    ).all()
-    return int(total), [(booking, user, event) for booking, user, event in rows]
-
 
 def get_admin_booking_summary(db: Session) -> tuple[int, int, int, Decimal]:
-    total = db.scalar(select(func.count(Booking.id))) or 0
-    confirmed = db.scalar(
-        select(func.count(Booking.id)).where(Booking.status == "CONFIRMED")
-    ) or 0
-    cancelled = db.scalar(
-        select(func.count(Booking.id)).where(Booking.status == "CANCELLED")
-    ) or 0
-    confirmed_value = db.scalar(
-        select(func.sum(Booking.total_price)).where(Booking.status == "CONFIRMED")
-    ) or Decimal("0.00")
-    return int(total), int(confirmed), int(cancelled), Decimal(confirmed_value)
-
+    return load_admin_booking_summary(db)
 
 def cancel_booking(db: Session, current_user: User, booking_id: int) -> tuple[Booking, int]:
-    booking = db.scalar(
-        select(Booking).where(Booking.id == booking_id).with_for_update()
-    )
+    booking = get_booking_for_update(db, booking_id)
     if booking is None:
         raise BookingNotFoundError
 
@@ -163,9 +107,7 @@ def cancel_booking(db: Session, current_user: User, booking_id: int) -> tuple[Bo
     if booking.status == "CANCELLED":
         raise BookingAlreadyCancelledError
 
-    event = db.scalar(
-        select(Event).where(Event.id == booking.event_id).with_for_update()
-    )
+    event = get_event_for_update(db, booking.event_id)
     if event is None:
         raise EventNotFoundError
 
@@ -176,11 +118,4 @@ def cancel_booking(db: Session, current_user: User, booking_id: int) -> tuple[Bo
     event.available_seats = min(event.total_seats, event.available_seats + tickets_restored)
     booking.status = "CANCELLED"
 
-    try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-
-    db.refresh(booking)
-    return booking, tickets_restored
+    return save_booking(db, booking), tickets_restored
