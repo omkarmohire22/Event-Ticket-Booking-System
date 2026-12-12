@@ -26,6 +26,7 @@ from app.services.event_service import (
 )
 
 router = APIRouter(prefix="/events", tags=["events"])
+MAX_EVENT_SEARCH_TEXT_LENGTH = 200
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=EventResponse)
@@ -57,9 +58,9 @@ def upcoming(
 
 @router.get("/search", response_model=EventListResponse)
 def search(
-    name: str | None = None,
-    venue: str | None = None,
-    category: str | None = None,
+    name: str | None = Query(default=None, max_length=MAX_EVENT_SEARCH_TEXT_LENGTH),
+    venue: str | None = Query(default=None, max_length=MAX_EVENT_SEARCH_TEXT_LENGTH),
+    category: str | None = Query(default=None, max_length=MAX_EVENT_SEARCH_TEXT_LENGTH),
     start_date: date | None = None,
     end_date: date | None = None,
     min_price: Decimal | None = Query(default=None, ge=0),

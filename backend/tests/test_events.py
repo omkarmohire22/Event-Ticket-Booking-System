@@ -101,6 +101,26 @@ def test_list_and_search_filters_upcoming_events(event_client):
     assert none.json() == {"total": 0, "events": []}
 
 
+@pytest.mark.parametrize("parameter", ["name", "venue", "category"])
+def test_event_search_text_is_limited_to_200_characters(event_client, parameter):
+    client, _, user_token, _ = event_client
+    headers = auth(user_token)
+
+    accepted = client.get(
+        "/api/events/search",
+        params={parameter: "x" * 200},
+        headers=headers,
+    )
+    rejected = client.get(
+        "/api/events/search",
+        params={parameter: "x" * 201},
+        headers=headers,
+    )
+
+    assert accepted.status_code == 200
+    assert rejected.status_code == 422
+
+
 def test_update_recalculates_available_seats_and_rejects_below_bookings(event_client):
     client, engine, _, admin_token = event_client
     created = client.post("/api/events", json=event_payload("UPDATE2027"), headers=auth(admin_token))
