@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     database_url: str
     jwt_secret_key: str = "change-me-in-production"
     jwt_algorithm: str = "HS256"
+    admin_bootstrap_email: str | None = None
+    admin_bootstrap_password: SecretStr | None = None
     cors_origins: list[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",

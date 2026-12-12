@@ -67,6 +67,8 @@ available at `http://localhost:8000/docs`, and the health endpoint is
 | `JWT_ALGORITHM` | Backend | JWT signing algorithm (default: `HS256`) |
 | `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Backend | Access-token lifetime in minutes (default: `30`) |
 | `CORS_ORIGINS` | Backend | JSON array of allowed browser origins |
+| `ADMIN_BOOTSTRAP_EMAIL` | Backend CLI | Email for explicitly bootstrapping the first admin |
+| `ADMIN_BOOTSTRAP_PASSWORD` | Backend CLI | Password for the initial admin; remove after bootstrap |
 | `VITE_API_BASE_URL` | Frontend | FastAPI origin (default: `http://localhost:8000`) |
 
 ## Frontend setup
@@ -100,6 +102,19 @@ Apply migrations from the backend directory:
 ```powershell
 alembic upgrade head
 ```
+
+For the first administrator, set `ADMIN_BOOTSTRAP_EMAIL` and
+`ADMIN_BOOTSTRAP_PASSWORD` in `backend/.env`, then run this explicit one-time
+command from `backend/`:
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m app.cli bootstrap-admin
+```
+
+The command creates a new administrator, does not promote an existing regular
+user, and does not change credentials when that administrator already exists.
+Remove `ADMIN_BOOTSTRAP_PASSWORD` from the environment after successful setup.
 
 ## Tests, lint, and build
 

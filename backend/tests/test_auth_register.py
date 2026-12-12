@@ -8,6 +8,11 @@ from app.db.base import Base
 from app.db.models import User
 from app.config.database import get_db
 from app.main import app
+from app.schemas.auth import RegisterRequest
+from app.services.auth_service import (
+    AdminBootstrapConflictError,
+    bootstrap_admin_user,
+)
 
 
 @pytest.fixture
@@ -90,3 +95,58 @@ def test_public_registration_cannot_assign_admin(auth_client):
     )
     assert response.status_code == 201
     assert response.json()["user"]["role"] == "USER"
+
+
+def test_admin_bootstrap_creates_admin_once_and_does_not_reset_credentials(auth_client):
+    _, engine = auth_client
+    request = RegisterRequest(
+        name="Administrator",
+        email="bootstrap@example.com",
+        password="StrongPassword@123",
+    )
+
+    with Session(engine) as db:
+        admin, created = bootstrap_admin_user(db, request)
+        password_hash = admin.password_hash
+
+    assert created is True
+    assert admin.role == "ADMIN"
+    assert admin.password_hash.startswith("$argon2")
+
+    repeated_request = RegisterRequest(
+        name="Administrator",
+        email="bootstrap@example.com",
+        password="DifferentPassword@456",
+    )
+    with Session(engine) as db:
+        existing_admin, created = bootstrap_admin_user(db, repeated_request)
+
+    assert created is False
+    assert existing_admin.id == admin.id
+    assert existing_admin.password_hash == password_hash
+
+
+def test_admin_bootstrap_does_not_promote_existing_user(auth_client):
+    client, engine = auth_client
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Existing User",
+            "email": "existing@example.com",
+            "password": "StrongPassword@123",
+        },
+    )
+    assert response.status_code == 201
+
+    request = RegisterRequest(
+        name="Administrator",
+        email="existing@example.com",
+        password="DifferentPassword@456",
+    )
+    with Session(engine) as db:
+        with pytest.raises(AdminBootstrapConflictError):
+            bootstrap_admin_user(db, request)
+        user = db.scalar(select(User).where(User.email == "existing@example.com"))
+
+    assert user is not None
+    assert user.role == "USER"
