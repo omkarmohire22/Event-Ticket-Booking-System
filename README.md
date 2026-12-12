@@ -123,6 +123,7 @@ Backend:
 ```powershell
 cd backend
 .\\.venv\\Scripts\\python.exe -m pytest -q
+.\\.venv\\Scripts\\python.exe -m pytest --cov=app --cov-report=term-missing
 .\\.venv\\Scripts\\ruff.exe check src tests alembic
 .\\.venv\\Scripts\\ruff.exe format --check src alembic/env.py
 ```
@@ -131,12 +132,16 @@ Backend tests use an isolated in-memory SQLite database by default and do not
 read `backend/.env` for their test connection. To run database tests against
 PostgreSQL, set `TEST_DATABASE_URL` to a dedicated disposable test database;
 the test setup rejects a URL identical to `DATABASE_URL`.
+The PostgreSQL booking-race tests additionally require that database to be
+empty; they create and remove only the application's test tables. Run them with
+`python -m pytest -m postgres -q`.
 
 Frontend:
 
 ```powershell
 cd frontend
 npm test
+npm run test:coverage
 npm run lint
 npm run build
 ```
@@ -154,7 +159,7 @@ role.
 | `GET` | `/api/auth/me` | User | Get the current user |
 | `GET` | `/api/auth/admin` | Admin | Verify administrator access |
 | `GET` | `/api/events` | User | List upcoming events |
-| `GET` | `/api/events/search` | User | Search and filter upcoming events |
+| `GET` | `/api/events/search` | User | Search upcoming events; text filters are limited to 200 characters |
 | `POST` | `/api/events` | Admin | Create an event |
 | `PUT` | `/api/events/{event_id}` | Admin | Update an event |
 | `DELETE` | `/api/events/{event_id}` | Admin | Delete an event without bookings |

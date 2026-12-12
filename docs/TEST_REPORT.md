@@ -6,10 +6,13 @@
 
 | Area | Result |
 |---|---|
-| Backend pytest suite | 47 passed |
+| Backend pytest suite (SQLite default) | 50 passed, 2 PostgreSQL tests skipped |
+| PostgreSQL concurrency integration | 2 passed |
 | Backend Ruff lint | Passed |
 | Backend Ruff format check | Passed |
-| Frontend Vitest suite | 2 passed |
+| Backend statement coverage | 91% (672/737) |
+| Frontend Vitest suite | 7 passed |
+| Frontend line coverage | 30.13% (132/438) |
 | Frontend production build | Passed |
 | Frontend ESLint | Passed |
 | Backend API health | Healthy |
@@ -23,12 +26,15 @@ Command:
 ```powershell
 cd backend
 .\\.venv\\Scripts\\python.exe -m pytest -q
+.\\.venv\\Scripts\\python.exe -m pytest -q --cov=app --cov-report=term-missing
 .\\.venv\\Scripts\\ruff.exe check src tests alembic
 .\\.venv\\Scripts\\ruff.exe format --check src alembic/env.py
 ```
 
-Result: **47 passed**, with one Starlette deprecation warning. Ruff lint and
-format checks pass.
+Result: **50 passed, 2 PostgreSQL-only tests skipped** by default. Coverage is
+**91% statement coverage (672/737)**. Ruff lint and format checks pass. The
+separately marked concurrency suite passed **2 tests** against a disposable
+PostgreSQL database.
 
 Coverage areas include:
 
@@ -51,23 +57,26 @@ Commands:
 ```powershell
 cd frontend
 npm test
+npm run test:coverage
 npm run build
 npm run lint
 ```
 
 Result:
 
-- Vitest: **2 passed**
+- Vitest: **7 passed**
+- Coverage: **30.13% line coverage (132/438)**
 - Production build: **passed**
 - ESLint: **passed**
-- `npm audit --omit=dev`: **0 vulnerabilities**
+- `npm audit`: **0 vulnerabilities**, including development dependencies
 
-The frontend test suite validates currency formatting and invalid-value fallback. The implementation was also inspected for event sold-out/started-state controls and booking cancellation eligibility.
+The frontend tests cover currency formatting, successful login, ticket booking
+and confirmation, cancellation and refresh, non-admin route protection, and
+admin booking filtering.
 
-Coverage percentages were not collected in the baseline or the current run.
+Coverage was not measured before these changes, so a baseline comparison is not
+available. Remaining frontend coverage gaps are listed in [CODE_REVIEW.md](./CODE_REVIEW.md).
 
-The full development dependency audit reports three advisories in the Vitest
-dependency tree (one moderate, two critical); see [CODE_REVIEW.md](./CODE_REVIEW.md).
 
 ## Runtime Smoke Test
 
@@ -76,13 +85,19 @@ dependency tree (one moderate, two critical); see [CODE_REVIEW.md](./CODE_REVIEW
 
 ## Notes
 
-- Backend tests use isolated SQLite test databases and do not modify the configured PostgreSQL database.
+- Backend tests use isolated SQLite by default and do not modify the configured application database.
 - A read-only PostgreSQL `SELECT 1` succeeded; expected tables exist and the
   applied Alembic revision matches the repository head.
 - The frontend-origin CORS preflight returned HTTP 200 and allowed POST.
-- Admin bootstrap behavior is covered with isolated SQLite service tests; no
-  write was performed against the configured PostgreSQL database.
-- PostgreSQL-specific row-locking behavior is not covered by the SQLite suite.
+- PostgreSQL booking/cancellation races passed on a dedicated disposable
+  database. Admin bootstrap migrations, first creation, idempotent rerun, and
+  password hashing passed on a separate disposable PostgreSQL database.
+- No writes were made to the configured application database. The two
+  task-created disposable PostgreSQL databases were left in place rather than
+  deleted without approval:
+  `event_ticket_booking_copilot_concurrency_20261212` is empty after test
+  cleanup; `event_ticket_booking_copilot_admin_20261212` retains its migrated
+  schema and one test admin.
 - A fresh `npm ci` could not be completed in this environment: the workspace
   install was blocked by a running Vite process holding `esbuild.exe`, and an
   isolated retry exhausted the available disk space. The existing installation

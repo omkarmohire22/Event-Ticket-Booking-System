@@ -40,9 +40,12 @@ def authorization_client():
         db.add_all([user, admin])
         db.commit()
 
-    with TestClient(app) as client:
-        yield client, engine
-    app.dependency_overrides.clear()
+    try:
+        with TestClient(app) as client:
+            yield client, engine
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
 
 
 def test_missing_and_invalid_jwt_are_rejected(authorization_client):

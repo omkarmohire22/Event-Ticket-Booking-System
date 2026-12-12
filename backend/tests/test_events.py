@@ -38,9 +38,12 @@ def event_client():
         user_token = create_access_token(user.id, "USER")
         admin_token = create_access_token(admin.id, "ADMIN")
 
-    with TestClient(app) as client:
-        yield client, engine, user_token, admin_token
-    app.dependency_overrides.clear()
+    try:
+        with TestClient(app) as client:
+            yield client, engine, user_token, admin_token
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
 
 
 def auth(token: str) -> dict[str, str]:

@@ -29,9 +29,12 @@ def auth_client():
             yield db
 
     app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as client:
-        yield client, engine
-    app.dependency_overrides.clear()
+    try:
+        with TestClient(app) as client:
+            yield client, engine
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
 
 
 def test_successful_registration(auth_client):

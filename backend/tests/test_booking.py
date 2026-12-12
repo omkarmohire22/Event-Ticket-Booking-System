@@ -64,9 +64,12 @@ def booking_client():
         admin_token = create_access_token(admin.id, "ADMIN")
         ids = (owner.id, other.id, future_event.id, past_event.id)
 
-    with TestClient(app) as client:
-        yield client, engine, owner_token, other_token, ids, admin_token
-    app.dependency_overrides.clear()
+    try:
+        with TestClient(app) as client:
+            yield client, engine, owner_token, other_token, ids, admin_token
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
 
 
 def auth(token: str) -> dict[str, str]:

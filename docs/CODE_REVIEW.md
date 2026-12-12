@@ -45,9 +45,14 @@ existing application behavior.
 - Removed the JWT signing-key fallback. Startup now requires a secret of at
   least 32 characters, stored as a secret value, with validation errors that do
   not echo inputs.
-- Retained the existing PostgreSQL row-locking approach for booking and
-  cancellation; existing endpoint behavior was not intentionally changed.
-  Startup now deliberately rejects missing or weak JWT secrets.
+- Bound event search text fields to 200 characters at the API boundary.
+- Added PostgreSQL race tests for booking capacity and duplicate cancellation,
+  plus frontend login, booking, cancellation, and admin-route/filter tests.
+- Added backend and frontend coverage collection; test fixtures now dispose
+  their SQLite engines reliably.
+- Retained the existing PostgreSQL row-locking approach and booking/cancellation
+  business rules. Intentional boundary changes are required strong JWT
+  configuration and a 200-character maximum for event-search text.
 
 ### Phases 4–5 — Review and documentation
 
@@ -63,48 +68,42 @@ existing application behavior.
 
 | Check | Baseline | Current |
 |---|---:|---:|
-| Backend pytest | 40 passed | 47 passed |
-| Frontend Vitest | 2 passed | 2 passed |
+| Backend pytest (SQLite default) | 40 passed | 50 passed, 2 PostgreSQL tests skipped |
+| PostgreSQL concurrency tests | Not configured | 2 passed on disposable PostgreSQL |
+| Frontend Vitest | 2 passed | 7 passed |
 | Frontend ESLint | Passed | Passed |
 | Frontend production build | Passed | Passed |
 | Backend Ruff lint | Not configured | Passed |
 | Backend Ruff format check | Not configured | Passed |
 | PostgreSQL connectivity and schema revision | Not checked | Read-only check passed; revision matches head |
 | Frontend-origin CORS preflight | Not checked | Passed |
-| Coverage measurement | Not collected | Not collected |
+| Backend statement coverage | Not collected | 91% (672/737 statements) |
+| Frontend line coverage | Not collected | 30.13% (132/438 lines) |
 
-Coverage percentages are unavailable because neither baseline nor current runs
-collected coverage data. Backend tests use SQLite; PostgreSQL-specific locking
-behavior is not exercised by that suite.
+Coverage was not collected at baseline, so a before/after percentage comparison
+is unavailable. The default backend suite uses SQLite; the separately marked
+PostgreSQL tests validate row locks against a disposable PostgreSQL database.
 
 ## Findings and remaining work
 
 ### Medium
 
-- **Development test dependencies have known advisories.** `npm audit` reports
-  three vulnerabilities in the Vitest development dependency tree (one moderate,
-  two critical); `npm audit --omit=dev` reports none. Upgrade the affected test
-  tooling and rerun the frontend suite before treating the development toolchain
-  as clean.
-- **No PostgreSQL concurrency integration test.** Booking and cancellation use
-  `SELECT ... FOR UPDATE`, but current tests run against SQLite, where these
-  row locks are not validated. Add an integration test that races seat
-  reservations against a PostgreSQL test database.
-- **Frontend behavior coverage is small.** The current Vitest suite has two
-  currency-formatting tests; auth, booking/cancellation, and admin UI flows do
-  not have automated component or browser coverage.
-- **Boundary validation can be tightened for search text.** Event search string
-  parameters do not currently impose explicit maximum lengths. Add limits only
-  after deciding the intended API limits, since that changes accepted input.
+- **Frontend coverage remains limited.** The suite now exercises key login,
+  booking, cancellation, and admin paths, but overall line coverage is 30.13%;
+  the API client and several pages still have little or no component-level
+  coverage.
+- **Coverage baseline is unavailable.** No baseline coverage data was recorded
+  before these changes, so the current 91% backend statement and 30.13%
+  frontend line coverage cannot be compared to pre-change percentages.
 
 ### Low
 
-- **Potential unused frontend development dependency.** A repository import
-  search found no use of `@testing-library/react` in `frontend/src`; verify
-  whether it is intended before removing it.
 - **Database error translation remains route-specific.** Domain exceptions use
   the shared handler; selected `IntegrityError` cases remain mapped in route
   handlers because their response messages/statuses differ.
+- **Test client emits an upstream deprecation warning.** Starlette's
+  `BlockingPortal` alias is deprecated; monitor the dependency chain for an
+  upstream fix.
 - **Generated local artifacts remain.** `frontend/.next`, `frontend/dist`,
   Python `__pycache__` directories, and pytest caches are ignored/generated.
   They were not removed because cleanup requires explicit approval.
@@ -118,13 +117,18 @@ behavior is not exercised by that suite.
 - [x] Request schemas and endpoint parameter validation remain in place
 - [x] Domain errors translated through a central application handler
 - [x] PostgreSQL row-locking strategy retained
+- [x] PostgreSQL booking/cancellation concurrency tests added and run
 - [x] Test database isolated from application database by default
 - [x] First admin can be provisioned without public role escalation
 - [x] JWT signing secret required and minimum length enforced
+- [x] Search text request boundaries validated
+- [x] Frontend login, booking, cancellation, and admin behavior tested
+- [x] Development dependency audit clean
+- [x] Backend and frontend coverage collection configured and run
 - [x] Backend lint/format and frontend lint/build commands documented
 - [x] Tests and API/setup documentation updated
-- [ ] PostgreSQL concurrency and frontend behavior tests added
-- [ ] Coverage collected and compared
+- [ ] Expand frontend coverage beyond the core flows
+- [ ] Collect a future baseline for coverage trend comparisons
 - [ ] Ignored generated artifacts cleaned up after approval
 
 ## Commit history

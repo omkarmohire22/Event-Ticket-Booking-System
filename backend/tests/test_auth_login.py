@@ -24,17 +24,20 @@ def login_client():
             yield db
 
     app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as client:
-        client.post(
-            "/api/auth/register",
-            json={
-                "name": "Test User",
-                "email": "test@example.com",
-                "password": "StrongPassword@123",
-            },
-        )
-        yield client
-    app.dependency_overrides.clear()
+    try:
+        with TestClient(app) as client:
+            client.post(
+                "/api/auth/register",
+                json={
+                    "name": "Test User",
+                    "email": "test@example.com",
+                    "password": "StrongPassword@123",
+                },
+            )
+            yield client
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
 
 
 def test_successful_login(login_client):
