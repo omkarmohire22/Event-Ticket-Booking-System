@@ -77,12 +77,14 @@ existing application behavior.
 | Backend Ruff format check | Not configured | Passed |
 | PostgreSQL connectivity and schema revision | Not checked | Read-only check passed; revision matches head |
 | Frontend-origin CORS preflight | Not checked | Passed |
-| Backend statement coverage | Not collected | 91% (672/737 statements) |
-| Frontend line coverage | Not collected | 30.13% (132/438 lines) |
+| Backend statement coverage | 91% (672/737 statements) | 91% (672/737 statements) |
+| Frontend line coverage | 0.68% (3/438 lines) | 30.13% (132/438 lines) |
 
-Coverage was not collected at baseline, so a before/after percentage comparison
-is unavailable. The default backend suite uses SQLite; the separately marked
-PostgreSQL tests validate row locks against a disposable PostgreSQL database.
+Baseline coverage was backfilled by rerunning the test selections present at
+the start of this task against the current source. Frontend application source
+was unchanged; backend has the intentional event-search length-boundary change.
+The default backend suite uses SQLite; separately marked PostgreSQL tests
+validate row locks against a disposable PostgreSQL database.
 
 ## Findings and remaining work
 
@@ -92,9 +94,6 @@ PostgreSQL tests validate row locks against a disposable PostgreSQL database.
   booking, cancellation, and admin paths, but overall line coverage is 30.13%;
   the API client and several pages still have little or no component-level
   coverage.
-- **Coverage baseline is unavailable.** No baseline coverage data was recorded
-  before these changes, so the current 91% backend statement and 30.13%
-  frontend line coverage cannot be compared to pre-change percentages.
 
 ### Low
 
@@ -105,8 +104,9 @@ PostgreSQL tests validate row locks against a disposable PostgreSQL database.
   `BlockingPortal` alias is deprecated; monitor the dependency chain for an
   upstream fix.
 - **Generated local artifacts remain.** `frontend/.next`, `frontend/dist`,
-  Python `__pycache__` directories, and pytest caches are ignored/generated.
-  They were not removed because cleanup requires explicit approval.
+  Python `__pycache__` directories, pytest caches, and the ignored backend
+  `.coverage` database are generated artifacts. They were not removed because
+  cleanup requires explicit approval.
 
 ## Review checklist
 

@@ -10,9 +10,9 @@
 | PostgreSQL concurrency integration | 2 passed |
 | Backend Ruff lint | Passed |
 | Backend Ruff format check | Passed |
-| Backend statement coverage | 91% (672/737) |
+| Backend statement coverage | Baseline 91% (672/737); current 91% (672/737) |
 | Frontend Vitest suite | 7 passed |
-| Frontend line coverage | 30.13% (132/438) |
+| Frontend line coverage | Baseline 0.68% (3/438); current 30.13% (132/438) |
 | Frontend production build | Passed |
 | Frontend ESLint | Passed |
 | Backend API health | Healthy |
@@ -74,8 +74,10 @@ The frontend tests cover currency formatting, successful login, ticket booking
 and confirmation, cancellation and refresh, non-admin route protection, and
 admin booking filtering.
 
-Coverage was not measured before these changes, so a baseline comparison is not
-available. Remaining frontend coverage gaps are listed in [CODE_REVIEW.md](./CODE_REVIEW.md).
+Baseline coverage was backfilled by running the test selections present at the
+start of this task against the current source. Frontend application source was
+unchanged; the backend includes the intentional search-length boundary change.
+Remaining frontend coverage gaps are listed in [CODE_REVIEW.md](./CODE_REVIEW.md).
 
 
 ## Runtime Smoke Test
