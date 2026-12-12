@@ -6,7 +6,7 @@
 
 | Area | Result |
 |---|---|
-| Backend pytest suite | 40 passed |
+| Backend pytest suite | 47 passed |
 | Backend Ruff lint | Passed |
 | Backend Ruff format check | Passed |
 | Frontend Vitest suite | 2 passed |
@@ -27,7 +27,7 @@ cd backend
 .\\.venv\\Scripts\\ruff.exe format --check src alembic/env.py
 ```
 
-Result: **40 passed**, with one Starlette deprecation warning. Ruff lint and
+Result: **47 passed**, with one Starlette deprecation warning. Ruff lint and
 format checks pass.
 
 Coverage areas include:
@@ -41,6 +41,8 @@ Coverage areas include:
 - Owner-only cancellation and duplicate-cancellation rejection
 - Cancelled-seat restoration
 - Database model constraints
+- Admin bootstrap is idempotent and does not promote or overwrite an account
+- Missing/short JWT secrets are rejected without echoing secret input
 
 ## Frontend
 
@@ -75,6 +77,11 @@ dependency tree (one moderate, two critical); see [CODE_REVIEW.md](./CODE_REVIEW
 ## Notes
 
 - Backend tests use isolated SQLite test databases and do not modify the configured PostgreSQL database.
+- A read-only PostgreSQL `SELECT 1` succeeded; expected tables exist and the
+  applied Alembic revision matches the repository head.
+- The frontend-origin CORS preflight returned HTTP 200 and allowed POST.
+- Admin bootstrap behavior is covered with isolated SQLite service tests; no
+  write was performed against the configured PostgreSQL database.
 - PostgreSQL-specific row-locking behavior is not covered by the SQLite suite.
 - A fresh `npm ci` could not be completed in this environment: the workspace
   install was blocked by a running Vite process holding `esbuild.exe`, and an

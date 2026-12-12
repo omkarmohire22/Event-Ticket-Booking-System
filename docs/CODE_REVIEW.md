@@ -38,8 +38,16 @@ existing application behavior.
   existing status codes and `{"detail": ...}` response bodies.
 - Added pinned Ruff development tooling; lint and format checks pass for Python
   source, tests, and migrations. Existing test files were not reformatted.
+- Isolated backend tests on in-memory SQLite by default; an explicit
+  `TEST_DATABASE_URL` is rejected if it matches the configured application URL.
+- Added an explicit, idempotent admin-bootstrap CLI that never promotes a
+  regular user or resets an existing admin's credentials.
+- Removed the JWT signing-key fallback. Startup now requires a secret of at
+  least 32 characters, stored as a secret value, with validation errors that do
+  not echo inputs.
 - Retained the existing PostgreSQL row-locking approach for booking and
-  cancellation; no database or API behavior was intentionally changed.
+  cancellation; existing endpoint behavior was not intentionally changed.
+  Startup now deliberately rejects missing or weak JWT secrets.
 
 ### Phases 4–5 — Review and documentation
 
@@ -55,12 +63,14 @@ existing application behavior.
 
 | Check | Baseline | Current |
 |---|---:|---:|
-| Backend pytest | 40 passed | 40 passed |
+| Backend pytest | 40 passed | 47 passed |
 | Frontend Vitest | 2 passed | 2 passed |
 | Frontend ESLint | Passed | Passed |
 | Frontend production build | Passed | Passed |
 | Backend Ruff lint | Not configured | Passed |
 | Backend Ruff format check | Not configured | Passed |
+| PostgreSQL connectivity and schema revision | Not checked | Read-only check passed; revision matches head |
+| Frontend-origin CORS preflight | Not checked | Passed |
 | Coverage measurement | Not collected | Not collected |
 
 Coverage percentages are unavailable because neither baseline nor current runs
@@ -68,14 +78,6 @@ collected coverage data. Backend tests use SQLite; PostgreSQL-specific locking
 behavior is not exercised by that suite.
 
 ## Findings and remaining work
-
-### High
-
-- **JWT secret has a predictable fallback.** `backend/src/app/config/settings.py`
-  defaults `jwt_secret_key` to `change-me-in-production`. If an operator omits
-  `JWT_SECRET_KEY`, access tokens can be signed with a known secret. Configure a
-  unique deployment secret and consider a production-only fail-fast check.
-  Startup behavior was not changed during this no-behavior-change cleanup.
 
 ### Medium
 
@@ -100,9 +102,6 @@ behavior is not exercised by that suite.
 - **Potential unused frontend development dependency.** A repository import
   search found no use of `@testing-library/react` in `frontend/src`; verify
   whether it is intended before removing it.
-- **Unused environment-example settings.** `ADMIN_BOOTSTRAP_EMAIL` and
-  `ADMIN_BOOTSTRAP_PASSWORD` appear in `backend/.env.example` but are not read by
-  backend source. The protected environment example was left unchanged.
 - **Database error translation remains route-specific.** Domain exceptions use
   the shared handler; selected `IntegrityError` cases remain mapped in route
   handlers because their response messages/statuses differ.
@@ -119,9 +118,11 @@ behavior is not exercised by that suite.
 - [x] Request schemas and endpoint parameter validation remain in place
 - [x] Domain errors translated through a central application handler
 - [x] PostgreSQL row-locking strategy retained
+- [x] Test database isolated from application database by default
+- [x] First admin can be provisioned without public role escalation
+- [x] JWT signing secret required and minimum length enforced
 - [x] Backend lint/format and frontend lint/build commands documented
 - [x] Tests and API/setup documentation updated
-- [ ] Production JWT-secret fallback removed or guarded
 - [ ] PostgreSQL concurrency and frontend behavior tests added
 - [ ] Coverage collected and compared
 - [ ] Ignored generated artifacts cleaned up after approval
