@@ -32,6 +32,10 @@ if TEST_DATABASE_URL == CONFIGURED_DATABASE_URL:
     )
 
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["JWT_SECRET_KEY"] = os.environ.get(
+    "TEST_JWT_SECRET_KEY",
+    "event-ticket-booking-tests-only-secret",
+)
 
 
 @pytest.fixture(scope="session")

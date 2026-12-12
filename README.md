@@ -63,7 +63,7 @@ available at `http://localhost:8000/docs`, and the health endpoint is
 | Variable | Application | Purpose |
 |---|---|---|
 | `DATABASE_URL` | Backend | PostgreSQL connection string |
-| `JWT_SECRET_KEY` | Backend | Secret used to sign access tokens; set a unique value |
+| `JWT_SECRET_KEY` | Backend | Required unique secret of at least 32 characters; no fallback is used |
 | `JWT_ALGORITHM` | Backend | JWT signing algorithm (default: `HS256`) |
 | `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Backend | Access-token lifetime in minutes (default: `30`) |
 | `CORS_ORIGINS` | Backend | JSON array of allowed browser origins |
