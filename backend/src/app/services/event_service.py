@@ -9,6 +9,7 @@ from app.repositories.event_repository import (
     commit_event,
     event_has_bookings,
     find_event_by_code,
+    get_event_by_id,
     get_event_for_update,
     list_upcoming_events,
     save_event,
@@ -16,6 +17,12 @@ from app.repositories.event_repository import (
 )
 from app.repositories.event_repository import (
     delete_event as remove_event,
+)
+from app.repositories.event_repository import (
+    get_admin_dashboard_metrics as load_admin_dashboard_metrics,
+)
+from app.repositories.event_repository import (
+    list_admin_events as load_admin_events,
 )
 from app.schemas.event import EventCreate
 
@@ -55,6 +62,11 @@ def create_event(db: Session, request: EventCreate) -> Event:
         venue=request.venue,
         category=request.category,
         date_time=request.date_time,
+        description=request.description,
+        banner_image_url=request.banner_image_url,
+        organizer_name=request.organizer_name,
+        organizer_contact=request.organizer_contact,
+        policies=request.policies,
         ticket_price=request.ticket_price,
         total_seats=request.total_seats,
         available_seats=request.total_seats,
@@ -69,6 +81,32 @@ def get_event_list(db: Session, page: int, page_size: int) -> tuple[int, list[Ev
         offset=(page - 1) * page_size,
         limit=page_size,
     )
+
+
+def get_event(db: Session, event_id: int) -> Event:
+    event = get_event_by_id(db, event_id)
+    if event is None:
+        raise EventNotFoundError
+    return event
+
+
+def get_admin_event_list(
+    db: Session,
+    *,
+    page: int,
+    page_size: int,
+    search: str | None,
+) -> tuple[int, list[Event]]:
+    return load_admin_events(
+        db,
+        search=search,
+        offset=(page - 1) * page_size,
+        limit=page_size,
+    )
+
+
+def get_admin_dashboard(db: Session) -> dict[str, int]:
+    return load_admin_dashboard_metrics(db, utc_now())
 
 
 def search_events(

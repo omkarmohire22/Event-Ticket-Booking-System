@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.config.database import get_db
@@ -16,6 +16,7 @@ from app.schemas.booking import (
     BookingResponse,
 )
 from app.services.booking_service import (
+    IdempotencyKeyConflictError,
     cancel_booking,
     create_booking,
     get_admin_booking_summary,
@@ -33,10 +34,31 @@ event_router = APIRouter(prefix="/events", tags=["bookings"])
 def book_event(
     event_id: int,
     request: BookingCreate,
+    response: Response,
+    idempotency_key: str | None = Header(
+        default=None,
+        alias="Idempotency-Key",
+        min_length=1,
+        max_length=128,
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> BookingResponse:
-    booking = create_booking(db, current_user, event_id, request.tickets)
+    try:
+        booking, created = create_booking(
+            db,
+            current_user,
+            event_id,
+            request.tickets,
+            idempotency_key,
+        )
+    except IdempotencyKeyConflictError as error:
+        raise HTTPException(
+            status_code=error.status_code,
+            detail=error.detail,
+        ) from None
+    if not created:
+        response.status_code = status.HTTP_200_OK
 
     return BookingResponse(
         id=booking.id,

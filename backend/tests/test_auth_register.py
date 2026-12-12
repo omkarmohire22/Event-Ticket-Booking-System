@@ -100,6 +100,27 @@ def test_public_registration_cannot_assign_admin(auth_client):
     assert response.json()["user"]["role"] == "USER"
 
 
+def test_registration_email_is_normalized(auth_client):
+    client, engine = auth_client
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Normalized User",
+            "email": "  Normalized@Example.COM ",
+            "password": "StrongPassword@123",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["user"]["email"] == "normalized@example.com"
+
+    with Session(engine) as db:
+        user = db.scalar(
+            select(User).where(User.email == "normalized@example.com")
+        )
+        assert user is not None
+
+
 def test_admin_bootstrap_creates_admin_once_and_does_not_reset_credentials(auth_client):
     _, engine = auth_client
     request = RegisterRequest(

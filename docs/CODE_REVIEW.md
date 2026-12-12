@@ -47,7 +47,8 @@ existing application behavior.
   not echo inputs.
 - Bound event search text fields to 200 characters at the API boundary.
 - Added PostgreSQL race tests for booking capacity and duplicate cancellation,
-  plus frontend login, booking, cancellation, and admin-route/filter tests.
+  plus focused frontend flow, search, validation, accessibility, and asset
+  fallback tests.
 - Added backend and frontend coverage collection; test fixtures now dispose
   their SQLite engines reliably.
 - Retained the existing PostgreSQL row-locking approach and booking/cancellation
@@ -61,6 +62,10 @@ existing application behavior.
   dependencies, configuration, API reference, project layout, and design notes.
 - Updated the assessment checklist and test report to match the current layout
   and test suite.
+- Follow-up frontend work aligned password validation and API response types,
+  connected debounced name/venue search, made booking confirmations
+  refreshable, removed the redundant cancellation request, improved keyboard
+  accessibility, and added a local image fallback.
 - Added the verbatim cleanup request and follow-up directions as a supplemental
   prompt record; the original JSONL export remains unchanged.
 
@@ -70,7 +75,7 @@ existing application behavior.
 |---|---:|---:|
 | Backend pytest (SQLite default) | 40 passed | 50 passed, 2 PostgreSQL tests skipped |
 | PostgreSQL concurrency tests | Not configured | 2 passed on disposable PostgreSQL |
-| Frontend Vitest | 2 passed | 7 passed |
+| Frontend Vitest | 2 passed | 17 passed |
 | Frontend ESLint | Passed | Passed |
 | Frontend production build | Passed | Passed |
 | Backend Ruff lint | Not configured | Passed |
@@ -78,22 +83,21 @@ existing application behavior.
 | PostgreSQL connectivity and schema revision | Not checked | Read-only check passed; revision matches head |
 | Frontend-origin CORS preflight | Not checked | Passed |
 | Backend statement coverage | 91% (672/737 statements) | 91% (672/737 statements) |
-| Frontend line coverage | 0.68% (3/438 lines) | 30.13% (132/438 lines) |
+| Frontend line coverage | 0.68% (3/438 lines) | 58.13% (318/547 lines) |
 
-Baseline coverage was backfilled by rerunning the test selections present at
-the start of this task against the current source. Frontend application source
-was unchanged; backend has the intentional event-search length-boundary change.
-The default backend suite uses SQLite; separately marked PostgreSQL tests
-validate row locks against a disposable PostgreSQL database.
+Baseline coverage was backfilled by rerunning the original test selections;
+the current frontend figure includes tests added during follow-up changes. The
+default backend suite uses SQLite; separately marked PostgreSQL tests validate
+row locks against a disposable PostgreSQL database.
 
 ## Findings and remaining work
 
 ### Medium
 
-- **Frontend coverage remains limited.** The suite now exercises key login,
-  booking, cancellation, and admin paths, but overall line coverage is 30.13%;
-  the API client and several pages still have little or no component-level
-  coverage.
+- **Frontend coverage remains incomplete.** The suite now covers registration,
+  search, booking, cancellation, dialog/menu accessibility, image fallback,
+  and admin booking filters, but admin event mutations and live API/database
+  behavior still need focused verification.
 
 ### Low
 

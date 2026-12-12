@@ -23,6 +23,10 @@ def get_event_for_update(db: Session, event_id: int) -> Event | None:
     return db.scalar(select(Event).where(Event.id == event_id).with_for_update())
 
 
+def get_event_by_id(db: Session, event_id: int) -> Event | None:
+    return db.get(Event, event_id)
+
+
 def list_upcoming_events(
     db: Session,
     *,
@@ -42,6 +46,55 @@ def list_upcoming_events(
         )
     )
     return int(total or 0), events
+
+
+def list_admin_events(
+    db: Session,
+    *,
+    search: str | None,
+    offset: int,
+    limit: int,
+) -> tuple[int, list[Event]]:
+    statement = select(Event)
+    if search:
+        pattern = f"%{search.strip()}%"
+        statement = statement.where(
+            Event.name.ilike(pattern)
+            | Event.event_code.ilike(pattern)
+            | Event.venue.ilike(pattern)
+            | Event.category.ilike(pattern)
+        )
+
+    total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
+    events = list(
+        db.scalars(
+            statement.order_by(Event.date_time.asc(), Event.id.asc()).offset(offset).limit(limit)
+        )
+    )
+    return int(total), events
+
+
+def get_admin_dashboard_metrics(db: Session, now: datetime) -> dict[str, int]:
+    total_events = db.scalar(select(func.count(Event.id))) or 0
+    upcoming_filter = Event.date_time > now
+    upcoming_events = db.scalar(select(func.count(Event.id)).where(upcoming_filter)) or 0
+    available_seats = db.scalar(select(func.sum(Event.available_seats)).where(upcoming_filter)) or 0
+    total_bookings = db.scalar(select(func.count(Booking.id))) or 0
+    confirmed_tickets_sold = (
+        db.scalar(select(func.sum(Booking.tickets)).where(Booking.status == "CONFIRMED")) or 0
+    )
+    cancelled_bookings = (
+        db.scalar(select(func.count(Booking.id)).where(Booking.status == "CANCELLED")) or 0
+    )
+
+    return {
+        "total_events": int(total_events),
+        "upcoming_events": int(upcoming_events),
+        "total_bookings": int(total_bookings),
+        "confirmed_tickets_sold": int(confirmed_tickets_sold),
+        "available_seats": int(available_seats),
+        "cancelled_bookings": int(cancelled_bookings),
+    }
 
 
 def search_upcoming_events(

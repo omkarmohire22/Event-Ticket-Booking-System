@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -81,26 +81,38 @@ def test_booking_validates_auth_quantity_and_availability(booking_client):
     _, _, future_id, past_id = ids
 
     assert client.post(f"/api/events/{future_id}/book", json={"tickets": 2}).status_code == 401
-    assert client.post(
-        f"/api/events/{future_id}/book",
-        json={"tickets": 0},
-        headers=auth(owner_token),
-    ).status_code == 422
-    assert client.post(
-        f"/api/events/{future_id}/book",
-        json={"tickets": 1.5},
-        headers=auth(owner_token),
-    ).status_code == 422
-    assert client.post(
-        f"/api/events/{past_id}/book",
-        json={"tickets": 1},
-        headers=auth(owner_token),
-    ).status_code == 409
-    assert client.post(
-        f"/api/events/{future_id}/book",
-        json={"tickets": 6},
-        headers=auth(owner_token),
-    ).status_code == 409
+    assert (
+        client.post(
+            f"/api/events/{future_id}/book",
+            json={"tickets": 0},
+            headers=auth(owner_token),
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            f"/api/events/{future_id}/book",
+            json={"tickets": 1.5},
+            headers=auth(owner_token),
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            f"/api/events/{past_id}/book",
+            json={"tickets": 1},
+            headers=auth(owner_token),
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            f"/api/events/{future_id}/book",
+            json={"tickets": 6},
+            headers=auth(owner_token),
+        ).status_code
+        == 409
+    )
 
     response = client.post(
         f"/api/events/{future_id}/book",
@@ -167,17 +179,177 @@ def test_my_bookings_is_user_scoped_and_cancel_restores_seats(booking_client):
         assert booking.status == "CANCELLED"
 
 
+def test_booking_request_is_idempotent_and_rejects_reused_key_with_new_payload(
+    booking_client,
+):
+    client, engine, owner_token, _, ids, _ = booking_client
+    _, _, future_id, _ = ids
+    headers = {**auth(owner_token), "Idempotency-Key": "booking-retry-001"}
+
+    first = client.post(
+        f"/api/events/{future_id}/book",
+        json={"tickets": 2},
+        headers=headers,
+    )
+    retry = client.post(
+        f"/api/events/{future_id}/book",
+        json={"tickets": 2},
+        headers=headers,
+    )
+    mismatch = client.post(
+        f"/api/events/{future_id}/book",
+        json={"tickets": 1},
+        headers=headers,
+    )
+
+    assert first.status_code == 201
+    assert retry.status_code == 200
+    assert retry.json()["id"] == first.json()["id"]
+    assert mismatch.status_code == 409
+    with Session(engine) as db:
+        event = db.get(Event, future_id)
+        count = db.scalar(select(func.count(Booking.id)).where(Booking.event_id == future_id))
+        assert event.available_seats == 3
+        assert count == 1
+
+
+def test_booking_commit_failure_rolls_back_seat_decrement(
+    booking_client, monkeypatch
+):
+    client, engine, owner_token, _, ids, _ = booking_client
+    _, _, future_id, _ = ids
+    original_commit = Session.commit
+
+    def fail_booking_commit(session):
+        if any(isinstance(record, Booking) for record in session.new):
+            raise RuntimeError("simulated booking commit failure")
+        original_commit(session)
+
+    monkeypatch.setattr(Session, "commit", fail_booking_commit)
+
+    with pytest.raises(RuntimeError, match="simulated booking commit failure"):
+        client.post(
+            f"/api/events/{future_id}/book",
+            json={"tickets": 2},
+            headers=auth(owner_token),
+        )
+
+    with Session(engine) as db:
+        event = db.get(Event, future_id)
+        count = db.scalar(select(func.count(Booking.id)).where(Booking.event_id == future_id))
+        assert event.available_seats == 5
+        assert count == 0
+
+
 def test_booking_nonexistent_event_and_cancel_nonexistent(booking_client):
     client, _, owner_token, _, _, _ = booking_client
-    assert client.post(
-        "/api/events/999999/book",
-        json={"tickets": 1},
+    assert (
+        client.post(
+            "/api/events/999999/book",
+            json={"tickets": 1},
+            headers=auth(owner_token),
+        ).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            "/api/bookings/999999/cancel",
+            headers=auth(owner_token),
+        ).status_code
+        == 404
+    )
+
+
+@pytest.mark.parametrize(
+    ("payload", "status_code"),
+    [
+        ({"tickets": -1}, 422),
+        ({"tickets": 1.5}, 422),
+        ({"tickets": None}, 422),
+        ({}, 422),
+        ({"tickets": "2"}, 422),
+    ],
+)
+def test_invalid_ticket_quantities_are_rejected(booking_client, payload, status_code):
+    client, _, owner_token, _, ids, _ = booking_client
+    _, _, future_id, _ = ids
+
+    response = client.post(
+        f"/api/events/{future_id}/book",
+        json=payload,
         headers=auth(owner_token),
-    ).status_code == 404
-    assert client.post(
-        "/api/bookings/999999/cancel",
+    )
+    assert response.status_code == status_code
+
+
+def test_ticket_price_snapshot_does_not_change_after_event_update(booking_client):
+    client, engine, owner_token, _, ids, _ = booking_client
+    _, _, future_id, _ = ids
+
+    created = client.post(
+        f"/api/events/{future_id}/book",
+        json={"tickets": 2},
         headers=auth(owner_token),
-    ).status_code == 404
+    )
+    assert created.status_code == 201
+    assert created.json()["ticket_price_at_booking"] == "500.00"
+
+    with Session(engine) as db:
+        event = db.scalar(select(Event).where(Event.id == future_id))
+        event.ticket_price = Decimal("750.00")
+        db.commit()
+
+    history = client.get("/api/bookings/me", headers=auth(owner_token))
+    assert history.status_code == 200
+    assert history.json()[0]["ticket_price_at_booking"] == "500.00"
+    assert history.json()[0]["total_price"] == "1000.00"
+
+
+def test_confirmed_booking_seat_invariant_and_past_event_cancellation(booking_client):
+    client, engine, owner_token, _, ids, _ = booking_client
+    _, _, future_id, past_id = ids
+
+    created = client.post(
+        f"/api/events/{future_id}/book",
+        json={"tickets": 2},
+        headers=auth(owner_token),
+    )
+    assert created.status_code == 201
+
+    with Session(engine) as db:
+        event = db.scalar(select(Event).where(Event.id == future_id))
+        confirmed_tickets = db.scalar(
+            select(func.sum(Booking.tickets)).where(
+                Booking.event_id == future_id,
+                Booking.status == "CONFIRMED",
+            )
+        )
+        assert confirmed_tickets is not None
+        assert event.available_seats == event.total_seats - confirmed_tickets
+
+    with Session(engine) as db:
+        from app.db.models import User
+
+        owner = db.scalar(select(User).where(User.role == "USER"))
+        past_booking = Booking(
+            user_id=owner.id,
+            event_id=past_id,
+            tickets=1,
+            ticket_price_at_booking=Decimal("300.00"),
+            total_price=Decimal("300.00"),
+            status="CONFIRMED",
+        )
+        db.add(past_booking)
+        db.commit()
+        db.refresh(past_booking)
+        booking_id = past_booking.id
+
+    cancelled = client.post(
+        f"/api/bookings/{booking_id}/cancel",
+        headers=auth(owner_token),
+    )
+    assert cancelled.status_code == 409
+    assert cancelled.json()["detail"] == "Cancellation is not allowed after the event starts"
 
 
 def test_admin_bookings_are_admin_only_paginated_and_summarized(booking_client):
@@ -195,16 +367,22 @@ def test_admin_bookings_are_admin_only_paginated_and_summarized(booking_client):
     )
     assert first.status_code == second.status_code == 201
     cancelled_id = first.json()["id"]
-    assert client.post(
-        f"/api/bookings/{cancelled_id}/cancel",
-        headers=auth(owner_token),
-    ).status_code == 200
+    assert (
+        client.post(
+            f"/api/bookings/{cancelled_id}/cancel",
+            headers=auth(owner_token),
+        ).status_code
+        == 200
+    )
 
     assert client.get("/api/bookings/admin").status_code == 401
-    assert client.get(
-        "/api/bookings/admin",
-        headers=auth(owner_token),
-    ).status_code == 403
+    assert (
+        client.get(
+            "/api/bookings/admin",
+            headers=auth(owner_token),
+        ).status_code
+        == 403
+    )
 
     response = client.get(
         "/api/bookings/admin?page=1&page_size=1",

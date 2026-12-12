@@ -32,6 +32,16 @@ def test_invalid_jwt_secret_is_not_echoed_in_validation_error():
     assert secret not in str(error.value)
 
 
+def test_jwt_algorithm_is_restricted_to_hs256():
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            database_url="sqlite://",
+            jwt_secret_key="event-ticket-booking-valid-test-secret",
+            jwt_algorithm="none",
+        )
+
+
 def test_valid_jwt_secret_is_stored_as_secret():
     settings = Settings(
         _env_file=None,

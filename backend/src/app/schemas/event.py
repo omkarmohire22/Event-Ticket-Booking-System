@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Optional
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -20,6 +21,11 @@ class EventBase(BaseModel):
     venue: str = Field(min_length=1, max_length=255)
     category: str = Field(min_length=1, max_length=ALLOWED_CATEGORY_LENGTH)
     date_time: datetime
+    description: Optional[str] = None
+    banner_image_url: Optional[str] = Field(default=None, max_length=2048)
+    organizer_name: Optional[str] = Field(default=None, max_length=255)
+    organizer_contact: Optional[str] = Field(default=None, max_length=320)
+    policies: Optional[str] = None
     ticket_price: Decimal = Field(ge=0, decimal_places=2)
     total_seats: int = Field(ge=0)
 
@@ -43,6 +49,23 @@ class EventBase(BaseModel):
     def validate_category(cls, value: str) -> str:
         return _required_text(value, "Category")
 
+    @field_validator("banner_image_url")
+    @classmethod
+    def validate_banner_image_url(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or value == "":
+            return None
+        if value.startswith("/") and not value.startswith("//"):
+            return value
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("Banner image must use HTTP or HTTPS")
+        return value
+
+    @field_validator("organizer_name", "organizer_contact")
+    @classmethod
+    def validate_optional_text(cls, value: Optional[str]) -> Optional[str]:
+        return value.strip() if value is not None else None
+
     @field_validator("date_time")
     @classmethod
     def validate_future_date(cls, value: datetime) -> datetime:
@@ -63,6 +86,11 @@ class EventUpdate(BaseModel):
     venue: Optional[str] = Field(default=None, min_length=1, max_length=255)
     category: Optional[str] = Field(default=None, min_length=1, max_length=ALLOWED_CATEGORY_LENGTH)
     date_time: Optional[datetime] = None
+    description: Optional[str] = None
+    banner_image_url: Optional[str] = Field(default=None, max_length=2048)
+    organizer_name: Optional[str] = Field(default=None, max_length=255)
+    organizer_contact: Optional[str] = Field(default=None, max_length=320)
+    policies: Optional[str] = None
     ticket_price: Optional[Decimal] = Field(default=None, ge=0, decimal_places=2)
     total_seats: Optional[int] = Field(default=None, ge=0)
 
@@ -75,6 +103,23 @@ class EventUpdate(BaseModel):
         if not value:
             raise ValueError("Text fields must not be blank")
         return value
+
+    @field_validator("banner_image_url")
+    @classmethod
+    def validate_optional_banner_image_url(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or value == "":
+            return None
+        if value.startswith("/") and not value.startswith("//"):
+            return value
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("Banner image must use HTTP or HTTPS")
+        return value
+
+    @field_validator("organizer_name", "organizer_contact")
+    @classmethod
+    def validate_optional_organizer_text(cls, value: Optional[str]) -> Optional[str]:
+        return value.strip() if value is not None else None
 
     @field_validator("date_time")
     @classmethod
@@ -97,6 +142,11 @@ class EventResponse(BaseModel):
     venue: str
     category: str
     date_time: datetime
+    description: str | None = None
+    banner_image_url: str | None = None
+    organizer_name: str | None = None
+    organizer_contact: str | None = None
+    policies: str | None = None
     ticket_price: Decimal
     total_seats: int
     available_seats: int

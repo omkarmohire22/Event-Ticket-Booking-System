@@ -9,7 +9,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, inspect, select
 from sqlalchemy.orm import Session
 
-from app.config.settings import settings
 from app.db.base import Base
 from app.db.models import Booking, Event, User
 from app.config.database import get_db
@@ -17,12 +16,13 @@ from app.main import app
 from app.utils.security import create_access_token
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def postgres_booking_client():
-    if not os.environ.get("TEST_DATABASE_URL"):
+    test_database_url = os.environ.get("TEST_DATABASE_URL")
+    if not test_database_url:
         pytest.skip("Set TEST_DATABASE_URL to an empty disposable PostgreSQL database.")
 
-    engine = create_engine(settings.database_url, pool_size=5, max_overflow=0)
+    engine = create_engine(test_database_url, pool_size=5, max_overflow=0)
     if engine.dialect.name != "postgresql":
         engine.dispose()
         pytest.skip("Booking concurrency tests require PostgreSQL row-level locks.")
@@ -114,6 +114,40 @@ def test_concurrent_bookings_cannot_exceed_event_capacity(postgres_booking_clien
 
 
 @pytest.mark.postgres
+def test_concurrent_requests_with_same_idempotency_key_create_one_booking(
+    postgres_booking_client,
+):
+    client, engine, user_tokens, event_ids = postgres_booking_client
+    event_id = event_ids[1]
+    headers = {
+        "Authorization": f"Bearer {user_tokens[0]}",
+        "Idempotency-Key": "concurrent-retry-key",
+    }
+    barrier = Barrier(2)
+
+    def book():
+        barrier.wait(timeout=10)
+        return client.post(
+            f"/api/events/{event_id}/book",
+            json={"tickets": 1},
+            headers=headers,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        responses = list(executor.map(lambda _index: book(), range(2)))
+
+    assert sorted(response.status_code for response in responses) == [200, 201]
+    assert responses[0].json()["id"] == responses[1].json()["id"]
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        booking_count = db.scalar(
+            select(func.count(Booking.id)).where(Booking.event_id == event_id)
+        )
+        assert event.available_seats == 1
+        assert booking_count == 1
+
+
+@pytest.mark.postgres
 def test_concurrent_cancellations_restore_seats_only_once(postgres_booking_client):
     client, engine, user_tokens, event_ids = postgres_booking_client
     event_id = event_ids[1]
@@ -141,3 +175,55 @@ def test_concurrent_cancellations_restore_seats_only_once(postgres_booking_clien
         booking = db.get(Booking, booking_id)
         assert event.available_seats == 2
         assert booking.status == "CANCELLED"
+
+
+@pytest.mark.postgres
+def test_concurrent_booking_and_cancellation_preserve_seat_invariant(
+    postgres_booking_client,
+):
+    client, engine, user_tokens, event_ids = postgres_booking_client
+    event_id = event_ids[1]
+    owner_headers = {"Authorization": f"Bearer {user_tokens[0]}"}
+    buyer_headers = {"Authorization": f"Bearer {user_tokens[1]}"}
+    initial = client.post(
+        f"/api/events/{event_id}/book",
+        json={"tickets": 1},
+        headers=owner_headers,
+    )
+    assert initial.status_code == 201
+    booking_id = initial.json()["id"]
+    barrier = Barrier(2)
+
+    def cancel():
+        barrier.wait(timeout=10)
+        return client.post(
+            f"/api/bookings/{booking_id}/cancel",
+            headers=owner_headers,
+        )
+
+    def book():
+        barrier.wait(timeout=10)
+        return client.post(
+            f"/api/events/{event_id}/book",
+            json={"tickets": 1},
+            headers=buyer_headers,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        cancellation_future = executor.submit(cancel)
+        booking_future = executor.submit(book)
+        cancellation = cancellation_future.result()
+        booking = booking_future.result()
+
+    assert cancellation.status_code == 200
+    assert booking.status_code == 201
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        confirmed_tickets = db.scalar(
+            select(func.sum(Booking.tickets)).where(
+                Booking.event_id == event_id,
+                Booking.status == "CONFIRMED",
+            )
+        )
+        assert event.available_seats == 1
+        assert event.available_seats == event.total_seats - confirmed_tickets

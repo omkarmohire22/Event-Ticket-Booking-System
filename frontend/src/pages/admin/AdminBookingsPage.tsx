@@ -82,7 +82,7 @@ export function AdminBookingsPage({
   const rangeEnd = data ? Math.min(page * data.page_size, data.total) : 0;
 
   return (
-    <main className="admin-main">
+    <main className="admin-main" id="main-content">
       <AdminSidebar active="bookings" />
       <section className="admin-content">
         <div className="admin-heading">

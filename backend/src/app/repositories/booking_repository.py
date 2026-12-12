@@ -11,6 +11,19 @@ def get_booking_for_update(db: Session, booking_id: int) -> Booking | None:
     return db.scalar(select(Booking).where(Booking.id == booking_id).with_for_update())
 
 
+def get_booking_by_idempotency_key(
+    db: Session,
+    user_id: int,
+    idempotency_key: str,
+) -> Booking | None:
+    return db.scalar(
+        select(Booking).where(
+            Booking.user_id == user_id,
+            Booking.idempotency_key == idempotency_key,
+        )
+    )
+
+
 def list_bookings_for_user(db: Session, user_id: int) -> list[Booking]:
     return list(
         db.scalars(

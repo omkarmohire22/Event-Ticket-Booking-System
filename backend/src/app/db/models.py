@@ -1,7 +1,16 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Numeric, String, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -54,6 +63,11 @@ class Event(Base):
     venue: Mapped[str] = mapped_column(String(255))
     category: Mapped[str] = mapped_column(String(100))
     date_time: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    banner_image_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    organizer_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    organizer_contact: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    policies: Mapped[str | None] = mapped_column(Text, nullable=True)
     ticket_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     total_seats: Mapped[int] = mapped_column()
     available_seats: Mapped[int] = mapped_column()
@@ -77,6 +91,11 @@ class Event(Base):
 class Booking(Base):
     __tablename__ = "bookings"
     __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "idempotency_key",
+            name="uq_bookings_user_idempotency_key",
+        ),
         CheckConstraint("tickets > 0", name="ck_bookings_tickets"),
         CheckConstraint(
             "ticket_price_at_booking >= 0",
@@ -98,6 +117,7 @@ class Booking(Base):
         ForeignKey("events.id", ondelete="RESTRICT"),
         index=True,
     )
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     tickets: Mapped[int] = mapped_column()
     ticket_price_at_booking: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     total_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))

@@ -16,6 +16,7 @@ const USER_KEY = "gather.user";
 
 type AuthContextValue = {
   auth: AuthState;
+  sessionExpired: boolean;
   setAuth: Dispatch<SetStateAction<AuthState>>;
   logout: () => void;
 };
@@ -34,6 +35,7 @@ function readSavedAuth(): AuthState {
 
 export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [auth, setAuth] = useState<AuthState>(readSavedAuth);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   useEffect(() => {
     if (auth) {
@@ -47,6 +49,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
 
   useEffect(() => {
     if (!auth) return;
+    setSessionExpired(false);
     let active = true;
     api.currentUser(auth.token)
       .then((user) => {
@@ -54,6 +57,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       })
       .catch((caught) => {
         if (active && caught instanceof ApiError && caught.status === 401) {
+          setSessionExpired(true);
           setAuth(null);
         }
       });
@@ -67,7 +71,9 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   }
 
   return (
-    <AuthContext.Provider value={{ auth, setAuth, logout }}>
+    <AuthContext.Provider
+      value={{ auth, sessionExpired, setAuth, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );

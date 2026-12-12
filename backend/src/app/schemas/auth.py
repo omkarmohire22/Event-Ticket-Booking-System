@@ -13,6 +13,11 @@ class RegisterRequest(BaseModel):
             raise ValueError("Name must not be blank")
         return value.strip()
 
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value: object) -> object:
+        return str(value).strip().lower() if value is not None else value
+
     @field_validator("password")
     @classmethod
     def validate_password(cls, value: str) -> str:
@@ -30,3 +35,8 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value: object) -> object:
+        return str(value).strip().lower() if value is not None else value

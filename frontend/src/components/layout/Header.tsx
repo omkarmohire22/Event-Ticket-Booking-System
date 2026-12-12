@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { Brand } from "../Brand";
@@ -12,6 +12,10 @@ type HeaderProps = Readonly<{
 export function Header({ auth, onLogout }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
   const isAdmin = auth?.user.role === "ADMIN";
   const initials =
     auth?.user.name
@@ -67,7 +71,9 @@ export function Header({ auth, onLogout }: HeaderProps) {
         <button
           className="mobile-menu-button"
           type="button"
-          aria-label="Open menu"
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={menuOpen}
+          aria-controls="mobile-navigation"
           onClick={() => setMenuOpen((open) => !open)}
         >
           <span className="material-symbols-outlined">
@@ -81,7 +87,10 @@ export function Header({ auth, onLogout }: HeaderProps) {
             <button
               className="icon-button logout-button"
               type="button"
-              onClick={onLogout}
+              onClick={() => {
+                setMenuOpen(false);
+                onLogout();
+              }}
               aria-label="Log out"
             >
               <span className="material-symbols-outlined">logout</span>
@@ -93,30 +102,39 @@ export function Header({ auth, onLogout }: HeaderProps) {
           </Link>
         )}
       </div>
-      {menuOpen && (
-        <nav className="mobile-drawer" aria-label="Mobile navigation">
-          <Link to="/events" onClick={() => setMenuOpen(false)}>
-            Events
+      <nav
+        id="mobile-navigation"
+        className="mobile-drawer"
+        aria-label="Mobile navigation"
+        hidden={!menuOpen}
+      >
+        <Link to="/events" onClick={() => setMenuOpen(false)}>
+          Events
+        </Link>
+        <Link to="/bookings" onClick={() => setMenuOpen(false)}>
+          My Bookings
+        </Link>
+        {isAdmin && (
+          <Link to="/admin" onClick={() => setMenuOpen(false)}>
+            Admin
           </Link>
-          <Link to="/bookings" onClick={() => setMenuOpen(false)}>
-            My Bookings
+        )}
+        {auth ? (
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              onLogout();
+            }}
+          >
+            Logout ({auth.user.name})
+          </button>
+        ) : (
+          <Link to="/login" onClick={() => setMenuOpen(false)}>
+            Log in
           </Link>
-          {isAdmin && (
-            <Link to="/admin" onClick={() => setMenuOpen(false)}>
-              Admin
-            </Link>
-          )}
-          {auth ? (
-            <button type="button" onClick={onLogout}>
-              Logout ({auth.user.name})
-            </button>
-          ) : (
-            <Link to="/login" onClick={() => setMenuOpen(false)}>
-              Log in
-            </Link>
-          )}
-        </nav>
-      )}
+        )}
+      </nav>
     </header>
   );
 }

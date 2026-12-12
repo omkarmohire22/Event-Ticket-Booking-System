@@ -104,6 +104,21 @@ def test_list_and_search_filters_upcoming_events(event_client):
     assert none.json() == {"total": 0, "events": []}
 
 
+def test_list_search_and_detail_are_public(event_client):
+    client, _, _, admin_token = event_client
+    created = client.post(
+        "/api/events",
+        json=event_payload("PUBLIC2027"),
+        headers=auth(admin_token),
+    )
+    assert created.status_code == 201
+    event_id = created.json()["id"]
+
+    assert client.get("/api/events").status_code == 200
+    assert client.get("/api/events/search", params={"name": "Music"}).status_code == 200
+    assert client.get(f"/api/events/{event_id}").status_code == 200
+
+
 @pytest.mark.parametrize("parameter", ["name", "venue", "category"])
 def test_event_search_text_is_limited_to_200_characters(event_client, parameter):
     client, _, user_token, _ = event_client
@@ -196,3 +211,96 @@ def test_add_seats_increases_both_capacity_and_availability(event_client):
     assert response.status_code == 200
     assert response.json()["event"]["total_seats"] == 550
     assert response.json()["event"]["available_seats"] == 550
+
+
+def test_event_detail_includes_saved_description_banner_organizer_and_policies(
+    event_client,
+):
+    client, _, user_token, admin_token = event_client
+    payload = {
+        **event_payload("DETAIL2027"),
+        "description": "A full evening of live music.",
+        "banner_image_url": "https://example.com/events/music.jpg",
+        "organizer_name": "Gather Events",
+        "organizer_contact": "events@example.com",
+        "policies": "Tickets are non-transferable.",
+    }
+    created = client.post("/api/events", json=payload, headers=auth(admin_token))
+    event_id = created.json()["id"]
+
+    response = client.get(f"/api/events/{event_id}", headers=auth(user_token))
+
+    assert response.status_code == 200
+    assert response.json()["description"] == payload["description"]
+    assert response.json()["banner_image_url"] == payload["banner_image_url"]
+    assert response.json()["organizer_name"] == payload["organizer_name"]
+    assert response.json()["organizer_contact"] == payload["organizer_contact"]
+    assert response.json()["policies"] == payload["policies"]
+    assert client.get("/api/events/999999", headers=auth(user_token)).status_code == 404
+
+
+def test_admin_inventory_includes_past_events_and_dashboard_uses_database_totals(
+    event_client,
+):
+    client, engine, user_token, admin_token = event_client
+    upcoming = client.post(
+        "/api/events",
+        json=event_payload("ADMINUPCOMING2027"),
+        headers=auth(admin_token),
+    )
+    upcoming_id = upcoming.json()["id"]
+    with Session(engine) as db:
+        past = Event(
+            event_code="ADMINPAST2020",
+            name="Past Event",
+            venue="Pune",
+            category="Conference",
+            date_time=datetime.now(timezone.utc) - timedelta(days=2),
+            ticket_price=Decimal("100.00"),
+            total_seats=4,
+            available_seats=4,
+        )
+        db.add(past)
+        db.commit()
+        db.refresh(past)
+        past_id = past.id
+
+    first_booking = client.post(
+        f"/api/events/{upcoming_id}/book",
+        json={"tickets": 2},
+        headers=auth(user_token),
+    )
+    cancelled_booking = client.post(
+        f"/api/events/{upcoming_id}/book",
+        json={"tickets": 1},
+        headers=auth(user_token),
+    )
+    assert first_booking.status_code == cancelled_booking.status_code == 201
+    assert (
+        client.post(
+            f"/api/bookings/{cancelled_booking.json()['id']}/cancel",
+            headers=auth(user_token),
+        ).status_code
+        == 200
+    )
+
+    assert client.get("/api/admin/events").status_code == 401
+    assert client.get("/api/admin/events", headers=auth(user_token)).status_code == 403
+    inventory = client.get("/api/admin/events", headers=auth(admin_token))
+    assert inventory.status_code == 200
+    assert inventory.json()["total"] == 2
+    assert {item["id"] for item in inventory.json()["events"]} == {upcoming_id, past_id}
+
+    public = client.get("/api/events", headers=auth(user_token))
+    assert [item["id"] for item in public.json()["events"]] == [upcoming_id]
+
+    dashboard = client.get("/api/admin/dashboard", headers=auth(admin_token))
+    assert dashboard.status_code == 200
+    assert dashboard.json() == {
+        "total_events": 2,
+        "upcoming_events": 1,
+        "total_bookings": 2,
+        "confirmed_tickets_sold": 2,
+        "available_seats": 498,
+        "cancelled_bookings": 1,
+    }

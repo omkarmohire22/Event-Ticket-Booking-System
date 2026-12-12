@@ -1,11 +1,24 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api, type Event } from "../../api";
+import { EventImage } from "../../components/EventImage";
 import { CARD_IMAGES } from "../../constants/eventImages";
+import { useDialogAccessibility } from "../../hooks/useDialogAccessibility";
 import type { AuthState } from "../../types/auth";
 import { formatCurrency } from "../../utils/formatCurrency";
-import { categoryClass, errorMessage, formatDate } from "../../utils/presentation";
+import {
+  categoryClass,
+  errorMessage,
+  formatDate,
+  formatRelativeStart,
+} from "../../utils/presentation";
+
+function createIdempotencyKey(): string {
+  const bytes = new Uint8Array(16);
+  window.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 export function EventDetailsPage({
   auth,
@@ -18,31 +31,54 @@ export function EventDetailsPage({
   const [quantity, setQuantity] = useState(1);
   const [booking, setBooking] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const bookingDialogRef = useRef<HTMLElement | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const closeBookingDialog = useCallback(() => {
+    idempotencyKeyRef.current = null;
+    setModalOpen(false);
+  }, []);
+  useDialogAccessibility({
+    open: modalOpen,
+    dialogRef: bookingDialogRef,
+    onClose: closeBookingDialog,
+  });
 
   useEffect(() => {
-    if (!auth || !eventId) return;
-    api.events(auth.token)
-      .then((events) => setEvent(events.find((item) => item.id === Number(eventId)) ?? null))
+    if (!auth || !eventId) {
+      setLoading(false);
+      return;
+    }
+    api.event(Number(eventId), auth?.token ?? "")
+      .then(setEvent)
       .catch((caught) => setError(errorMessage(caught)))
       .finally(() => setLoading(false));
-  }, [auth, eventId]);
+  }, [auth?.token, eventId]);
 
   async function confirmBooking() {
-    if (!auth || !event) return;
+    if (!auth || !event || booking) return;
     setBooking(true);
     setError("");
     try {
-      const booking = await api.book(event.id, quantity, auth.token);
+      idempotencyKeyRef.current ??= createIdempotencyKey();
+      const booking = await api.book(
+        event.id,
+        quantity,
+        auth.token,
+        idempotencyKeyRef.current,
+      );
+      idempotencyKeyRef.current = null;
       setModalOpen(false);
-      navigate("/booking-confirmation", { state: { booking } });
+      navigate(`/booking-confirmation?bookingId=${booking.id}`, {
+        state: { booking },
+      });
     } catch (caught) {
       setError(errorMessage(caught));
       try {
-        const latestEvents = await api.events(auth.token);
-        const latestEvent = latestEvents.find((item) => item.id === event.id);
-        if (latestEvent) setEvent(latestEvent);
-      } catch {
-        // Keep the original booking error visible while preserving the event details.
+        setEvent(await api.event(event.id, auth.token));
+      } catch (refreshError) {
+        setError(
+          `${errorMessage(caught)} Could not refresh event availability: ${errorMessage(refreshError)}`,
+        );
       }
     } finally {
       setBooking(false);
@@ -51,7 +87,7 @@ export function EventDetailsPage({
 
   if (loading) {
     return (
-      <main className="events-main">
+      <main className="events-main" id="main-content">
         <div className="loading-state">
           <span className="spinner" />
           Loading event...
@@ -59,9 +95,26 @@ export function EventDetailsPage({
       </main>
     );
   }
+  if (!auth) {
+    return (
+      <main className="events-main" id="main-content">
+        <section className="empty-state guest-events-prompt">
+          <span className="material-symbols-outlined">confirmation_number</span>
+          <h1>Sign in to view event details</h1>
+          <p>Log in to check current availability and book your tickets.</p>
+          <Link className="button primary" to="/login">
+            Log in to continue
+          </Link>
+          <Link className="guest-register-link" to="/register">
+            New to TicketNest? Create an account
+          </Link>
+        </section>
+      </main>
+    );
+  }
   if (!event) {
     return (
-      <main className="events-main">
+      <main className="events-main" id="main-content">
         <section className="empty-state">
           <h3>Event not found</h3>
           <Link className="button primary" to="/events">
@@ -75,15 +128,19 @@ export function EventDetailsPage({
   const total = Number(event.ticket_price) * quantity;
   const started = new Date(event.date_time).getTime() <= Date.now();
   const bookingDisabled = event.available_seats <= 0 || started;
+  const relativeStart = formatRelativeStart(event.date_time);
   return (
-    <main className="events-main detail-main">
+    <main className="events-main detail-main" id="main-content">
       <Link className="back-link" to="/events">
         <span className="material-symbols-outlined">arrow_back</span>
         Back to events
       </Link>
       <div className="detail-banner">
-        <img
-          src={CARD_IMAGES[event.id % CARD_IMAGES.length]}
+        <EventImage
+          src={
+            event.banner_image_url ||
+            CARD_IMAGES[event.id % CARD_IMAGES.length]
+          }
           alt={`${event.name} stage`}
         />
         <div>
@@ -103,6 +160,9 @@ export function EventDetailsPage({
               <div>
                 <p>Date &amp; time</p>
                 <strong>{formatDate(event.date_time)}</strong>
+                {relativeStart && (
+                  <small className="relative-start">{relativeStart}</small>
+                )}
               </div>
             </div>
             <div>
@@ -117,12 +177,29 @@ export function EventDetailsPage({
           </div>
           <div>
             <h2>About this event</h2>
-            <p>
-              Experience {event.name} live at {event.venue}. Digital tickets are
-              confirmed instantly and live seat availability is updated after
-              every booking.
+            <p className="detail-copy">
+              {event.description || "The organizer has not added a description yet."}
             </p>
           </div>
+          {(event.organizer_name || event.organizer_contact) && (
+            <div className="detail-organizer">
+              <h2>Organizer</h2>
+              {event.organizer_name && <p>{event.organizer_name}</p>}
+              {event.organizer_contact && (
+                <p>
+                  <a href={`mailto:${event.organizer_contact}`}>
+                    {event.organizer_contact}
+                  </a>
+                </p>
+              )}
+            </div>
+          )}
+          {event.policies && (
+            <div className="detail-policies">
+              <h2>Event policies</h2>
+              <p>{event.policies}</p>
+            </div>
+          )}
         </section>
         <aside className="booking-panel">
           <div>
@@ -136,12 +213,20 @@ export function EventDetailsPage({
                 : "seat-badge available"
             }
           >
-            {event.available_seats} seats left
+            {event.available_seats}{" "}
+            {event.available_seats === 1 ? "seat" : "seats"} left
           </span>
           <button
             className="button primary full"
             type="button"
             disabled={bookingDisabled}
+            title={
+              event.available_seats <= 0
+                ? "Sold out: no seats are available."
+                : started
+                  ? "Booking is closed because this event has started."
+                  : undefined
+            }
             onClick={() => setModalOpen(true)}
           >
             {event.available_seats <= 0
@@ -159,14 +244,16 @@ export function EventDetailsPage({
           role="presentation"
           onMouseDown={(mouseEvent) =>
             mouseEvent.target === mouseEvent.currentTarget &&
-            setModalOpen(false)
+            closeBookingDialog()
           }
         >
           <section
+            ref={bookingDialogRef}
             className="modal-card"
             role="dialog"
             aria-modal="true"
             aria-labelledby="booking-title"
+            tabIndex={-1}
           >
             <header>
               <div>
@@ -179,7 +266,7 @@ export function EventDetailsPage({
                 className="icon-button"
                 type="button"
                 aria-label="Close"
-                onClick={() => setModalOpen(false)}
+                onClick={closeBookingDialog}
               >
                 <span className="material-symbols-outlined">close</span>
               </button>
@@ -201,7 +288,11 @@ export function EventDetailsPage({
                   type="button"
                   aria-label="Decrease quantity"
                   onClick={() =>
-                    setQuantity((value) => Math.max(1, value - 1))
+                    setQuantity((value) => {
+                      const next = Math.max(1, value - 1);
+                      if (next !== value) idempotencyKeyRef.current = null;
+                      return next;
+                    })
                   }
                 >
                   <span className="material-symbols-outlined">remove</span>
@@ -211,9 +302,11 @@ export function EventDetailsPage({
                   type="button"
                   aria-label="Increase quantity"
                   onClick={() =>
-                    setQuantity((value) =>
-                      Math.min(event.available_seats, value + 1),
-                    )
+                  setQuantity((value) => {
+                    const next = Math.min(event.available_seats, value + 1);
+                    if (next !== value) idempotencyKeyRef.current = null;
+                    return next;
+                  })
                   }
                 >
                   <span className="material-symbols-outlined">add</span>
@@ -223,7 +316,11 @@ export function EventDetailsPage({
             {quantity >= event.available_seats && (
               <div className="error-banner compact" role="alert">
                 <span className="material-symbols-outlined">error</span>
-                <span>Only {event.available_seats} seats left for this event</span>
+                <span>
+                  Only {event.available_seats}{" "}
+                  {event.available_seats === 1 ? "seat" : "seats"} left for this
+                  event
+                </span>
               </div>
             )}
             <div className="total-row">
@@ -234,7 +331,7 @@ export function EventDetailsPage({
               <button
                 className="button outline"
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={closeBookingDialog}
               >
                 Cancel
               </button>

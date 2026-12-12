@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config.database import get_db
 from app.db.models import User
-from app.middlewares.auth import get_current_user, require_admin
+from app.middlewares.auth import require_admin
 from app.schemas.event import (
     AddSeatsRequest,
     AddSeatsResponse,
@@ -20,6 +20,7 @@ from app.services.event_service import (
     add_seats,
     create_event,
     delete_event,
+    get_event,
     get_event_list,
     search_events,
     update_event,
@@ -48,7 +49,6 @@ def upcoming(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
     db: Session = Depends(get_db),
-    _current_user: User = Depends(get_current_user),
 ) -> EventListResponse:
     total, events = get_event_list(db, page, page_size)
     return EventListResponse(
@@ -68,7 +68,6 @@ def search(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
     db: Session = Depends(get_db),
-    _current_user: User = Depends(get_current_user),
 ) -> EventListResponse:
     if start_date and end_date and start_date > end_date:
         raise HTTPException(status_code=422, detail="Start date cannot be later than end date")
@@ -94,6 +93,14 @@ def search(
     return EventListResponse(
         total=total, events=[EventResponse.model_validate(event) for event in events]
     )
+
+
+@router.get("/{event_id}", response_model=EventResponse)
+def event_detail(
+    event_id: int,
+    db: Session = Depends(get_db),
+) -> EventResponse:
+    return EventResponse.model_validate(get_event(db, event_id))
 
 
 @router.put("/{event_id}", response_model=EventResponse)
