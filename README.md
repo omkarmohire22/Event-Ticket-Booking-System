@@ -112,6 +112,11 @@ cd backend
 .\\.venv\\Scripts\\ruff.exe format --check src alembic/env.py
 ```
 
+Backend tests use an isolated in-memory SQLite database by default and do not
+read `backend/.env` for their test connection. To run database tests against
+PostgreSQL, set `TEST_DATABASE_URL` to a dedicated disposable test database;
+the test setup rejects a URL identical to `DATABASE_URL`.
+
 Frontend:
 
 ```powershell
