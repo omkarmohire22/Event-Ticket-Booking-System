@@ -7,6 +7,7 @@ import {
 
 import { AppShell } from "../components/layout/AppShell";
 import { ErrorPage } from "../components/ErrorPage";
+import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
 import { AdminBookingsPage } from "../pages/admin/AdminBookingsPage";
 import { AdminEventsPage } from "../pages/admin/AdminEventsPage";
 import { BookingConfirmationPage } from "../pages/bookings/BookingConfirmationPage";
@@ -18,43 +19,55 @@ import { RegisterPage } from "../pages/auth/RegisterPage";
 import { useAuth } from "../context/AuthContext";
 import { AdminRoute } from "./AdminRoute";
 import { ProtectedRoute } from "./ProtectedRoute";
+import { RouteDocumentTitle } from "./RouteDocumentTitle";
 
 export default function AppRoutes() {
-  const { auth, setAuth, logout } = useAuth();
+  const { auth, sessionExpired, setAuth, logout } = useAuth();
+  function handleLogout() {
+    logout();
+    window.location.assign("/login");
+  }
 
   return (
     <BrowserRouter>
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
+      <RouteDocumentTitle />
+      <RouteErrorBoundary>
       <Routes>
         <Route path="/" element={<Navigate to="/events" replace />} />
         <Route
           path="/login"
-          element={<LoginPage auth={auth} setAuth={setAuth} />}
+          element={
+            <LoginPage
+              auth={auth}
+              setAuth={setAuth}
+              sessionExpired={sessionExpired}
+            />
+          }
         />
         <Route path="/register" element={<RegisterPage />} />
         <Route
           path="/events"
           element={
-            <AppShell auth={auth} onLogout={logout}>
-              <ProtectedRoute auth={auth}>
-                <EventsPage auth={auth} />
-              </ProtectedRoute>
+            <AppShell auth={auth} onLogout={handleLogout}>
+              <EventsPage auth={auth} />
             </AppShell>
           }
         />
         <Route
           path="/events/:eventId"
           element={
-            <AppShell auth={auth} onLogout={logout}>
-              <ProtectedRoute auth={auth}>
-                <EventDetailsPage auth={auth} />
-              </ProtectedRoute>
+            <AppShell auth={auth} onLogout={handleLogout}>
+              <EventDetailsPage auth={auth} />
             </AppShell>
           }
         />
         <Route
           path="/bookings"
           element={
-            <AppShell auth={auth} onLogout={logout}>
+            <AppShell auth={auth} onLogout={handleLogout}>
               <ProtectedRoute auth={auth}>
                 <BookingsPage auth={auth} />
               </ProtectedRoute>
@@ -64,9 +77,9 @@ export default function AppRoutes() {
         <Route
           path="/booking-confirmation"
           element={
-            <AppShell auth={auth} onLogout={logout}>
+            <AppShell auth={auth} onLogout={handleLogout}>
               <ProtectedRoute auth={auth}>
-                <BookingConfirmationPage />
+                <BookingConfirmationPage auth={auth} />
               </ProtectedRoute>
             </AppShell>
           }
@@ -74,7 +87,7 @@ export default function AppRoutes() {
         <Route
           path="/admin"
           element={
-            <AppShell auth={auth} onLogout={logout}>
+            <AppShell auth={auth} onLogout={handleLogout}>
               <AdminRoute auth={auth}>
                 <AdminEventsPage auth={auth} />
               </AdminRoute>
@@ -84,7 +97,7 @@ export default function AppRoutes() {
         <Route
           path="/admin/bookings"
           element={
-            <AppShell auth={auth} onLogout={logout}>
+            <AppShell auth={auth} onLogout={handleLogout}>
               <AdminRoute auth={auth}>
                 <AdminBookingsPage auth={auth} />
               </AdminRoute>
@@ -94,7 +107,7 @@ export default function AppRoutes() {
         <Route
           path="/forbidden"
           element={
-            <AppShell auth={auth} onLogout={logout}>
+            <AppShell auth={auth} onLogout={handleLogout}>
               <ErrorPage mode="403" />
             </AppShell>
           }
@@ -102,12 +115,13 @@ export default function AppRoutes() {
         <Route
           path="*"
           element={
-            <AppShell auth={auth} onLogout={logout}>
+            <AppShell auth={auth} onLogout={handleLogout}>
               <ErrorPage mode="404" />
             </AppShell>
           }
         />
       </Routes>
+      </RouteErrorBoundary>
     </BrowserRouter>
   );
 }

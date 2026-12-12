@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "npx playwright test -c playwright.config.ts",
+    "test:e2e:headed": "npx playwright test --headed -c playwright.config.ts",
+    "test:e2e:report": "npx playwright show-report -c playwright.config.ts"
   },
   "dependencies": {
     "react": "19.3.1",

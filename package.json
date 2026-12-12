@@ -1,0 +1,26 @@
+{
+  "name": "event-ticket-booking-system",
+  "version": "1.0.0",
+  "description": "An event discovery, ticket booking, and administration application built with FastAPI,\r SQLAlchemy, PostgreSQL, React, TypeScript, Vite, and Tailwind CSS.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/omkarmohire22/Event-Ticket-Booking-System.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/omkarmohire22/Event-Ticket-Booking-System/issues"
+  },
+  "homepage": "https://github.com/omkarmohire22/Event-Ticket-Booking-System#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.56.1"
+  }
+}
