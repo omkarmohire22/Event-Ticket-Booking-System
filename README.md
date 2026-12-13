@@ -19,14 +19,33 @@ a FastAPI REST API backed by PostgreSQL through SQLAlchemy and Alembic.
 
 ## Screenshots
 
-These captures show the login, registration, and signed-out events views. They
-do not represent authenticated booking or administrator workflows.
+These genuine captures show login, registration, and event discovery on
+desktop and mobile. The authenticated captures also show booking, the
+cancellation prompt, booking history, and a printable confirmation. No
+administrator workflow is shown; screenshots are visual evidence, not a
+substitute for the test results below.
 
 <p align="center">
-  <img src="docs/screenshots/login-mobile.png" alt="Login on mobile" width="220">
-  <img src="docs/screenshots/register-mobile.png" alt="Registration on mobile" width="220">
-  <img src="docs/screenshots/events-guest-mobile.png" alt="Events page on mobile" width="220">
+  <img src="docs/screenshots/login-desktop.png" alt="Login on desktop" width="360">
+  <img src="docs/screenshots/login-mobile.png" alt="Login on mobile" width="180">
+  <img src="docs/screenshots/register-desktop.png" alt="Registration on desktop" width="360">
+  <img src="docs/screenshots/register-mobile.png" alt="Registration on mobile" width="180">
+  <img src="docs/screenshots/events-guest-desktop.png" alt="Signed-out events page on desktop" width="360">
+  <img src="docs/screenshots/events-guest-mobile.png" alt="Signed-out events page on mobile" width="180">
 </p>
+
+<details>
+  <summary>Authenticated booking and history screenshots</summary>
+  <p align="center">
+    <img src="docs/screenshots/Login%20page%20.png" alt="Login page" width="360">
+    <img src="docs/screenshots/User%20dashboard%20.png" alt="Signed-in event discovery" width="360">
+    <img src="docs/screenshots/Confirmbooking%20.png" alt="Booking quantity confirmation dialog" width="360">
+    <img src="docs/screenshots/Booking%20confirmed%20.png" alt="Booking confirmation" width="360">
+    <img src="docs/screenshots/Cancel%20bookings%20.png" alt="Booking cancellation confirmation dialog" width="360">
+    <img src="docs/screenshots/user%20my%20bookings%20.png" alt="My Bookings page" width="360">
+    <img src="docs/screenshots/Pdf%20print.png" alt="Printable booking confirmation" width="240">
+  </p>
+</details>
 
 ## Technology
 
@@ -43,7 +62,7 @@ do not represent authenticated booking or administrator workflows.
 ### Prerequisites
 
 - Python 3.13
-- PostgreSQL
+- PostgreSQL with a local database and a role that can connect to it
 - Node.js 22 and npm
 
 ### Backend
@@ -60,10 +79,21 @@ python -m pip install -r requirements-dev.txt
 
 Edit `backend/.env` and set:
 
-- `DATABASE_URL` to your PostgreSQL database URL using the `postgresql+psycopg://` driver.
+- `DATABASE_URL` to your local PostgreSQL URL using the `postgresql+psycopg://`
+  driver, for example
+  `postgresql+psycopg://event_ticket_booking_app:<password>@127.0.0.1:5432/event_ticket_booking`.
 - `JWT_SECRET_KEY` to a unique random value of at least 32 characters.
 
-Never commit `.env` files or real credentials. Apply migrations and start the API:
+For a new local database, connect to PostgreSQL as an administrator and create
+the role and database (change the placeholder password):
+
+```sql
+CREATE ROLE event_ticket_booking_app LOGIN PASSWORD 'replace-with-a-url-safe-password';
+CREATE DATABASE event_ticket_booking OWNER event_ticket_booking_app;
+```
+
+Never commit `.env` files or real credentials. Apply migrations and start the
+API:
 
 ```powershell
 $env:PYTHONPATH = "src"
@@ -81,13 +111,15 @@ In a second PowerShell terminal:
 
 ```powershell
 Set-Location frontend
+Copy-Item .env.example .env
 npm ci
 npm run dev
 ```
 
 The frontend is served at `http://localhost:5173`. The API client defaults to
 `http://localhost:8000`; set `VITE_API_BASE_URL` in `frontend/.env` only when
-using a different API origin.
+using a different API origin. The template is
+[frontend/.env.example](frontend/.env.example).
 
 ### Bootstrap the first administrator
 
@@ -120,7 +152,10 @@ Use [backend/.env.example](backend/.env.example) as the backend template.
 | `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD` | One-time first-admin setup |
 
 The deployment configuration targets **Vercel** (frontend), **Render** (API),
-and **Neon PostgreSQL**. Set `VITE_API_BASE_URL` to the backend origin in
+and **Neon PostgreSQL**. The supplied
+[live frontend](https://event-ticket-booking-system-orcin.vercel.app/events)
+responded with HTTP 200 on 2026-12-13; this reachability check is not an
+end-to-end workflow verification. Set `VITE_API_BASE_URL` to the backend origin in
 Vercel and configure `CORS_ORIGINS` on the API with the exact deployed frontend
 origin. Keep production secrets in the hosting provider's environment settings.
 Apply Alembic migrations to the intended database before using database-backed
@@ -158,11 +193,14 @@ npm run lint
 npm run build
 ```
 
-Latest recorded verification: backend **81 passed, 4 PostgreSQL-only tests
-skipped**; frontend **78 passed across 11 files**; Ruff lint and formatting,
-ESLint, and the production build passed. The previous 16-test Playwright run is
-historical and was not rerun in that verification. See the detailed reports
-under [Assessment resources](#assessment-resources).
+Latest recorded verification (2026-12-13): backend **81 passed, 4 skipped**;
+the skipped tests require PostgreSQL and `TEST_DATABASE_URL`. Frontend:
+**78 passed across 11 files**. Ruff lint and formatting, ESLint, and the
+TypeScript production build passed. The **16/16 Playwright result is
+historical**, not rerun in this verification. Live SMTP delivery and
+authenticated browser workflows were not verified in this run. See the
+[database](docs/DATABASE_TEST_REPORT.md), [frontend](docs/FRONTEND_TEST_REPORT.md),
+and [UI/UX](docs/UI_UX_TEST_REPORT.md) reports for details and scope limits.
 
 ## Assessment resources
 
@@ -184,28 +222,26 @@ keeping tests green. The test suites cover authentication, authorization,
 event management, booking limits, idempotency, cancellation ownership, and
 seat restoration.
 
-## AI usage and conversation records
+## My AI Usage
 
-AI tools assisted with requirements clarification, design discussions,
-implementation, debugging, test planning, code review, and documentation.
-Their suggestions were treated as drafts and checked against the source,
-API behavior, and test results. The developer made the final decisions and is
-responsible for the submitted code.
-
-| Tool | How it was used | Project record location |
+| Tool | How it assisted |
 |---|---|---|
-| GitHub Copilot in VS Code | Inline coding assistance, implementation, and debugging | `prompts/Copilot Agent/` and `prompts/copilot-session-*.jsonl` |
-| Copilot CLI | Command-line development support and phase notes | `prompts/copilot/` |
-| ChatGPT | Requirements, technical discussions, debugging, and documentation | `prompts/chatgpt/` |
-| Claude | Project planning, testing/E2E discussions, and review notes | `prompts/claude/` |
+| GitHub Copilot in VS Code | Inline coding assistance, implementation, and debugging |
+| Copilot CLI | Command-line development support |
+| ChatGPT | Requirements clarification, technical discussions, debugging, and documentation |
+| Claude | Project planning, testing discussions, and review |
 
-These paths are relative to the repository root. The folders contain a mix of
-exports, prompt records, and phase notes; they should not all be interpreted as
-complete verbatim transcripts. The available files do not establish that
-every session or exchange is preserved.
+AI helped me iterate faster on debugging and organize requirements and
+documentation. Its suggestions still needed verification against the code and
+test results; I made the final decisions and remain responsible for the
+implementation.
 
-Some of the organized history folders are present only in the local working
-tree and have not been pushed to GitHub because they require sensitive-data
-review. Before publishing any history, remove credentials, access tokens,
-connection strings, and private personal information. Only files committed to
-the repository are available to GitHub readers.
+The `prompts/` directory in this working tree contains one Copilot JSONL
+export, 10 Copilot Agent JSON files, and supplemental files in `copilot/`
+(10 phase notes), `chatgpt/` (7 pasted-text files), and `claude/` (3 notes).
+These records do not establish that every session is included or that every
+file is a complete original export. The organized subdirectories are currently
+local and untracked, so they are not part of the GitHub repository. Do not treat
+them as complete AI history; include each original session export in the
+submission without editing or summarizing it, subject only to the assessment's
+permitted redactions.
