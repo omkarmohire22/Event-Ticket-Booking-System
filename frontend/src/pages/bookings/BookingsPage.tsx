@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { api, type Booking } from "../../api";
 import { useToast } from "../../context/ToastContext";
 import { useDialogAccessibility } from "../../hooks/useDialogAccessibility";
+import { useEventStartRefresh } from "../../hooks/useEventStartRefresh";
 import type { AuthState } from "../../types/auth";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { errorMessage, formatDate } from "../../utils/presentation";
@@ -23,6 +24,9 @@ export function BookingsPage({ auth }: Readonly<{ auth: AuthState }>) {
   const [cancelId, setCancelId] = useState<number | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const cancelDialogRef = useRef<HTMLElement | null>(null);
+  useEventStartRefresh(
+    bookings.map((booking) => booking.event_date_time ?? booking.event?.date_time),
+  );
   const closeCancelDialog = useCallback(() => setCancelId(null), []);
   useDialogAccessibility({
     open: cancelId !== null,

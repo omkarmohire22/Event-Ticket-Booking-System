@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -40,6 +41,7 @@ import { ToastProvider } from "../context/ToastContext";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -537,6 +539,91 @@ describe("user-facing flows", () => {
       "title",
       "Booking is closed because this event has started.",
     );
+  });
+
+  it("disables booking when an event starts without reloading the detail page", async () => {
+    vi.useFakeTimers();
+    const startsAt = Date.now() + 60_000;
+    vi.spyOn(api, "event").mockResolvedValue({
+      ...event,
+      date_time: new Date(startsAt).toISOString(),
+    });
+
+    render(
+      <MemoryRouter initialEntries={[`/events/${event.id}`]}>
+        <Routes>
+          <Route
+            path="/events/:eventId"
+            element={<EventDetailsPage auth={userAuth} />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("button", { name: "Book tickets" })).toBeEnabled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(screen.getByRole("button", { name: "Started" })).toBeDisabled();
+  });
+
+  it("rechecks booking eligibility when the page regains focus", async () => {
+    vi.useFakeTimers();
+    const startsAt = Date.now() + 60_000;
+    vi.spyOn(api, "event").mockResolvedValue({
+      ...event,
+      date_time: new Date(startsAt).toISOString(),
+    });
+
+    render(
+      <MemoryRouter initialEntries={[`/events/${event.id}`]}>
+        <Routes>
+          <Route
+            path="/events/:eventId"
+            element={<EventDetailsPage auth={userAuth} />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    vi.setSystemTime(startsAt + 1);
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    expect(screen.getByRole("button", { name: "Started" })).toBeDisabled();
+  });
+
+  it("disables an event-card booking button when the event starts", async () => {
+    vi.useFakeTimers();
+    const startsAt = Date.now() + 60_000;
+    vi.spyOn(api, "events").mockResolvedValue([
+      { ...event, date_time: new Date(startsAt).toISOString() },
+    ]);
+
+    render(
+      <MemoryRouter>
+        <EventsPage auth={userAuth} />
+      </MemoryRouter>,
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("button", { name: "Book" })).toBeEnabled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(screen.getByRole("button", { name: "Started" })).toBeDisabled();
   });
 
   it("prevents a second submit while a booking request is pending", async () => {
@@ -1188,6 +1275,41 @@ describe("user-facing flows", () => {
     expect(screen.getByText("Event has started")).toBeVisible();
   });
 
+  it("removes cancellation eligibility when an event starts without reloading", async () => {
+    vi.useFakeTimers();
+    const startsAt = Date.now() + 60_000;
+    vi.spyOn(api, "bookings").mockResolvedValue([
+      {
+        id: 54,
+        user_id: user.id,
+        event_id: event.id,
+        tickets: 1,
+        ticket_price_at_booking: 1250,
+        total_price: 1250,
+        status: "CONFIRMED",
+        booked_at: "2026-12-12T06:00:00Z",
+        updated_at: null,
+        event_name: "Soon-to-start event",
+        event_date_time: new Date(startsAt).toISOString(),
+        venue: event.venue,
+      },
+    ]);
+
+    render(<BookingsTestPage />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Past (1)" }));
+    expect(screen.getByText("Event has started")).toBeVisible();
+  });
+
   it("prevents a second cancellation while the first request is pending", async () => {
     const confirmed: Booking = {
       id: 61,
@@ -1589,6 +1711,7 @@ describe("mobile navigation accessibility", () => {
       </MemoryRouter>,
     );
 
+    expect(screen.queryByRole("link", { name: /security/i })).not.toBeInTheDocument();
     const menuButton = screen.getByRole("button", { name: "Open menu" });
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
     expect(menuButton).toHaveAttribute("aria-controls", "mobile-navigation");

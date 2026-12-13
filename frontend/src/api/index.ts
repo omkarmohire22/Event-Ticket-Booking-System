@@ -285,6 +285,28 @@ export const api = {
   async currentUser(token: string) {
     return request<User>("/api/auth/me", { token });
   },
+  async requestPasswordReset(email: string) {
+    return request<{ message: string }>("/api/auth/forgot-password", {
+      method: "POST",
+      body: { email },
+    });
+  },
+  async resetPassword(email: string, verificationCode: string, newPassword: string) {
+    return request<{ message: string }>("/api/auth/reset-password", {
+      method: "POST",
+      body: {
+        email,
+        verification_code: verificationCode,
+        new_password: newPassword,
+      },
+    });
+  },
+  async logout(token: string) {
+    return request<{ message: string }>("/api/auth/logout", {
+      method: "POST",
+      token,
+    });
+  },
   async events(token: string) {
     return fetchAllEvents("/api/events", token);
   },

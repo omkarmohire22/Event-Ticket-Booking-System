@@ -24,6 +24,15 @@ class Settings(BaseSettings):
             "ACCESS_TOKEN_EXPIRE_MINUTES",
         ),
     )
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from_email: str | None = None
+    smtp_use_tls: bool = True
+    password_reset_code_expire_minutes: int = Field(default=10, ge=1, le=60)
+    password_reset_resend_cooldown_seconds: int = Field(default=60, ge=1)
+    password_reset_max_attempts: int = Field(default=5, ge=1)
 
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[3] / ".env",

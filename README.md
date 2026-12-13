@@ -50,6 +50,8 @@ booking, cancellation, and admin workflow screenshots are still outstanding.
 
 - User registration and login with password hashing and JWT access tokens.
 - Authenticated user routes and backend-enforced administrator authorization.
+- USER password recovery with a short-lived email verification code, expiry,
+  resend cooldown, and attempt limits.
 - A guarded, idempotent CLI command for bootstrapping the first administrator.
 
 ### Event discovery and management
@@ -155,13 +157,15 @@ The main relational tables are:
 | Table | Important fields |
 |---|---|
 | `users` | `id`, `name`, unique `email`, `password_hash`, `role`, timestamps |
+| `password_reset_codes` | One code record per user; HMAC-hashed email code, attempt count, expiry, usage timestamp |
 | `events` | `id`, unique `event_code`, name, venue, category, date/time, price, total and available seats, event detail metadata |
 | `bookings` | `id`, `user_id`, `event_id`, ticket quantity, price snapshot, total price, status, timestamps, optional idempotency key |
 
 One user can have multiple bookings, and one event can have multiple bookings.
 Each booking belongs to one user and one event. Foreign keys prevent deleting
 users or events while referenced bookings exist. Database constraints protect
-seat counts, ticket quantities, roles, and booking statuses. Booking records
+seat counts, ticket quantities, roles, booking statuses, and nonnegative reset
+attempt counts. Reset-code rows are deleted with their user. Booking records
 remain available after cancellation for user history and auditability.
 
 See [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md) for the ER diagram and
@@ -177,8 +181,11 @@ running.
 |---|---|---|---|
 | `POST` | `/api/auth/register` | Public | Register a regular user |
 | `POST` | `/api/auth/login` | Public | Authenticate and obtain a JWT |
+| `POST` | `/api/auth/forgot-password` | Public | Email a short-lived reset verification code to eligible USER accounts |
+| `POST` | `/api/auth/reset-password` | Public; email code | Reset a USER password using the verified email code |
 | `GET` | `/api/auth/me` | User | Get the authenticated user |
 | `GET` | `/api/auth/admin` | Admin | Verify administrator access |
+| `POST` | `/api/auth/logout` | User | Acknowledge client logout; the browser clears its local session |
 | `GET` | `/api/events` | Public | Paginated upcoming events |
 | `GET` | `/api/events/search` | Public | Search/filter upcoming events |
 | `GET` | `/api/events/{event_id}` | Public | Read event details |
@@ -268,6 +275,10 @@ Edit `backend/.env` and set `DATABASE_URL` to your PostgreSQL connection and
 commit `.env`. The backend test suite uses isolated SQLite by default and does
 not use this application database.
 
+To enable password recovery, also configure `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_FROM_EMAIL`, and (when required by the SMTP server) `SMTP_USERNAME` and
+`SMTP_PASSWORD`. Reset codes are sent only to eligible USER accounts.
+
 ### 4. Apply migrations
 
 From `backend/` with the virtual environment active:
@@ -295,32 +306,43 @@ Open another PowerShell terminal:
 
 ```powershell
 Set-Location frontend
-Copy-Item .env.example .env
 npm ci
 ```
 
-Set `VITE_API_BASE_URL` in `frontend/.env` if the backend is not at
-`http://localhost:8000`.
+The API client defaults to `http://localhost:8000`; no frontend environment
+file is needed for the default setup. If your backend uses a different origin,
+create `frontend/.env` with:
+
+```dotenv
+VITE_API_BASE_URL=http://localhost:8000
+```
+
+Replace the value with your backend origin when it differs from the default.
 
 ## Environment Variables
 
-Use the committed example files as templates. Replace placeholders only in
-ignored local `.env` files; never commit secrets.
+Use [backend/.env.example](backend/.env.example) as the backend template.
+Replace placeholders only in ignored local `.env` files; never commit secrets.
 
-| Variable | Application | Purpose |
-|---|---|---|
-| `DATABASE_URL` | Backend | PostgreSQL connection string |
-| `JWT_SECRET_KEY` | Backend | Required unique secret; at least 32 characters |
-| `JWT_ALGORITHM` | Backend | JWT signing algorithm (`HS256`) |
-| `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Backend | Access-token lifetime (default: 30 minutes) |
-| `CORS_ORIGINS` | Backend | JSON array of allowed browser origins |
-| `ADMIN_BOOTSTRAP_EMAIL` | Backend CLI | Email for first-admin bootstrap |
-| `ADMIN_BOOTSTRAP_PASSWORD` | Backend CLI | Initial admin password; remove after bootstrap |
-| `TEST_DATABASE_URL` | Backend tests | Optional dedicated, disposable PostgreSQL test database |
-| `VITE_API_BASE_URL` | Frontend | Backend origin (default: `http://localhost:8000`) |
-
-Example templates: [backend/.env.example](backend/.env.example) and
-[frontend/.env.example](frontend/.env.example).
+| Variable | Application | Purpose | Required |
+|---|---|---|---|
+| `DATABASE_URL` | Backend | PostgreSQL connection string | Yes |
+| `JWT_SECRET_KEY` | Backend | Unique secret of at least 32 characters | Yes |
+| `JWT_ALGORITHM` | Backend | JWT signing algorithm (`HS256`) | No; defaults to `HS256` |
+| `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Backend | Access-token lifetime | No; defaults to 30 minutes |
+| `CORS_ORIGINS` | Backend | JSON array of allowed browser origins | No; local origins are configured |
+| `SMTP_HOST` | Backend | SMTP server for password-reset messages | Only for password recovery |
+| `SMTP_PORT` | Backend | SMTP server port | No; defaults to `587` |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | Backend | SMTP authentication credentials, if required by the provider | Conditional; configure locally |
+| `SMTP_FROM_EMAIL` | Backend | Sender address for password-reset messages | Only for password recovery |
+| `SMTP_USE_TLS` | Backend | Require TLS for SMTP delivery | No; defaults to `true` |
+| `PASSWORD_RESET_CODE_EXPIRE_MINUTES` | Backend | Reset-code lifetime | No; defaults to 10 minutes |
+| `PASSWORD_RESET_RESEND_COOLDOWN_SECONDS` | Backend | Minimum delay between reset-code requests | No; defaults to 60 seconds |
+| `PASSWORD_RESET_MAX_ATTEMPTS` | Backend | Invalid code attempts allowed | No; defaults to 5 |
+| `ADMIN_BOOTSTRAP_EMAIL` | Backend CLI | Email for first-admin bootstrap | Only for the bootstrap command |
+| `ADMIN_BOOTSTRAP_PASSWORD` | Backend CLI | Initial admin password | Only for the bootstrap command; remove after use |
+| `TEST_DATABASE_URL` | Backend tests | Dedicated disposable PostgreSQL test database | Only for PostgreSQL tests |
+| `VITE_API_BASE_URL` | Frontend | Backend origin | No; defaults to `http://localhost:8000` |
 
 ## Running the Application
 
@@ -370,50 +392,54 @@ npm run lint
 npm run build
 ```
 
-### Latest recorded verification
+### Verification run for this README update
 
-As of **2026-12-13**:
+Run on **2026-12-13** using the current worktree:
 
 | Check | Result |
 |---|---|
-| Backend pytest (SQLite) | 70 passed; 4 PostgreSQL-only tests skipped |
-| Backend statement coverage | 91% (811/891 statements) |
-| Frontend Vitest | 71 passed across 10 test files |
-| Frontend line coverage | Previously measured: 86.33% (714/827 lines) |
-| Backend Ruff lint and format checks | Passed |
+| Backend pytest (SQLite) | 81 passed; 4 PostgreSQL-only tests skipped |
+| Backend statement coverage | 91% (965/1,058 statements) |
+| Frontend Vitest | 78 passed across 11 test files |
+| Frontend coverage | Not measured in this run; a previous 71-test run reported 86.33% |
+| Backend Ruff lint | Passed |
+| Backend Ruff format check | Not clean: 2 service files would be reformatted; application code was not changed during this documentation task |
 | Frontend ESLint | Passed |
 | Frontend production build (TypeScript and Vite) | Passed |
-| FastAPI health endpoint via `TestClient` | Passed in the backend test run |
-| Alembic migration/current/head | Upgrade succeeded; current revision and sole head `4f6d2a9c1b73` |
-| Playwright browser suite | Previously recorded: 16 passed; not rerun in this verification |
-| PostgreSQL concurrency tests | 4 passed against a fresh isolated disposable database |
-| Backend `pip-audit` | No known vulnerabilities in runtime or development requirements |
-| Frontend `npm audit` | 0 vulnerabilities |
+| Alembic revision graph | One head (`c4f18a7d2e90`); migrations were not applied to a database |
+| PostgreSQL concurrency tests | Skipped in this run because `TEST_DATABASE_URL` was not supplied |
+| PostgreSQL migration application | Not run against a database in this verification |
 
 The project also includes a Playwright suite under `e2e/`. It uses a dedicated
 `event_ticket_booking_e2e` database; its seed helper clears and recreates test
 data, so never point it at a development or production database. Start the
 backend against that dedicated database, then from `frontend/` run
-`npm run test:e2e`. The browser suite was not rerun in the latest verification; see the dated
-results and limitations in [E2E_TEST_REPORT.md](E2E_TEST_REPORT.md).
+`npm run test:e2e`. A previous report records 16 passing Chromium tests; the
+suite was not rerun for this verification. See
+[docs/E2E_TEST_REPORT.md](docs/E2E_TEST_REPORT.md) for the recorded run.
 
 The latest frontend verification used the existing local dependencies; a clean
 `npm ci` install has not yet been confirmed in this environment.
 
-See [docs/BACKEND_TEST_REPORT.md](docs/BACKEND_TEST_REPORT.md) for this audit's
-detailed results and [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for earlier
-project verification history.
+See [docs/BACKEND_TEST_REPORT.md](docs/BACKEND_TEST_REPORT.md) for previously
+recorded backend, integration, coverage, and dependency-audit results. Those
+historical results are distinct from the current verification table above.
 
 ## Known Limitations
 
-- The default SQLite run skips PostgreSQL-specific tests; all four passed
-  separately against an isolated disposable database.
+- The default SQLite run skips four PostgreSQL-specific tests. A previous
+  report records those tests passing against a disposable database; they were
+  not rerun with the current worktree.
 - The recorded 16-test Playwright suite was not rerun during the latest
   verification.
-- Screenshots currently cover authentication and the signed-out events page,
+- Available screenshots cover authentication and the signed-out events page,
   not authenticated booking or admin workflows.
-- The repository contains one original Copilot JSONL export; completeness for
-  every AI session cannot be established.
+- The `prompts/` directory contains a Copilot JSONL export and files in
+  `Copilot Agent/`, `chatgpt/`, and `claude/` in the current worktree. Some of
+  these files are untracked and are not included in this documentation change;
+  completeness and export fidelity for every AI session cannot be established.
+- Password recovery depends on SMTP configuration and was not verified
+  against a live mail provider.
 - Assessment receipt date, public repository visibility, and strict
   RED-GREEN-REFACTOR chronology have not been independently verified.
 
@@ -421,10 +447,10 @@ project verification history.
 
 - [Official requirement matrix](docs/FINAL_ASSESSMENT_REQUIREMENT_MATRIX.md)
 - [Final project completion report](docs/FINAL_PROJECT_COMPLETION_REPORT.md)
-- [Detailed test report](docs/TEST_REPORT.md)
-- [Backend functionality and security audit](docs/BACKEND_FUNCTIONALITY_AUDIT.md)
-- [Backend API requirement matrix](docs/BACKEND_API_REQUIREMENT_MATRIX.md)
 - [Backend and integration test report](docs/BACKEND_TEST_REPORT.md)
+- [End-to-end test report](docs/E2E_TEST_REPORT.md)
+- [Backend functionality and security audit](docs/BACKEND_FUNCTIONALITY_AUDIT.md)
+- [Database design](docs/DATABASE_DESIGN.md)
 - [Official assessment PDF](docs/Event%20Ticket%20Booking%20System%20Incubyte%20Assessment.pdf)
 
 ## TDD Approach
@@ -452,37 +478,41 @@ trailer where appropriate.
 
 ## My AI Usage
 
-Project development records reference **GitHub Copilot in Visual Studio Code**
-and **Copilot CLI**. No other AI tools, including ChatGPT, are claimed here
-without supporting project records.
+Project records reference **GitHub Copilot in Visual Studio Code**, **Copilot
+CLI**, **ChatGPT**, and **Claude**. Available files are grouped under Copilot
+Agent, ChatGPT, and Claude; these records do not establish that every tool
+contributed to every source change or that every session is preserved.
 
 AI assistance supported requirements exploration, architecture and
-implementation discussions, backend and frontend coding, debugging, test
-planning/review, and documentation. Suggestions were checked against the
-actual source, API contracts, and automated test results before being retained.
-For example, the event-image inconsistency was traced to different selection
-rules in the list and details views, then corrected with one shared selector
-and regression tests. The developer remains responsible for decisions,
-integration, and the final implementation.
+implementation discussions, coding, debugging, test planning/review, and
+documentation. The available records include ChatGPT prompt material and
+Claude project, testing/E2E, and review/cleanup discussions. Suggestions were
+checked against source, API contracts, and automated test results before being
+retained. For example, the event-image inconsistency was traced to different
+selection rules in the list and details views, then corrected with one shared
+selector and regression tests. The developer remains responsible for
+decisions, integration, and the final implementation.
 
-The implementation was checked with automated tests, lint, formatting, a
-production build, and read-only database checks. AI accelerated iteration and
-helped consider edge cases, but suggestions could be incomplete or incorrect
-and required independent review. This workflow reinforced that implementation
-claims need evidence from tests and runtime behavior, not just generated code.
-Secrets belong in local environment configuration, not prompts or source files.
+Verification included automated tests, lint, a formatting check (which
+identified two service files requiring formatting), a production build, and
+read-only database checks. AI accelerated iteration and helped consider edge
+cases, but suggestions could be incomplete or incorrect and required
+independent review. This workflow reinforced that implementation claims need
+evidence from tests and runtime behavior, not just generated code. Secrets
+belong in local environment configuration, not prompts or source files.
 
 ## AI Conversation History
 
-The root-level [prompts/](prompts/) directory currently contains one original
-Copilot JSONL session export and supplemental prompt records. The JSONL is
-preserved with local paths and email addresses redacted.
+The tracked `prompts/` history includes a Copilot JSONL export and supplemental
+prompt records. Additional conversation files are present in the current
+worktree under `Copilot Agent/`, `chatgpt/`, and `claude/`; some are untracked
+and will not appear on GitHub unless reviewed and committed separately.
 
-**Completeness limitation:** the repository does not establish that it contains
-the original export for every Copilot or Copilot CLI session used. The
-supplemental Markdown prompts are not complete conversation exports. Add each
-remaining original export before assessment submission; do not reconstruct or
-fabricate missing history. See [prompts/README.md](prompts/README.md).
+**Completeness limitation:** the available files do not establish that every
+original session is present or that every export is exact. Do not treat
+prompt-only records as complete conversations. Review additional exports for
+sensitive information before including them; do not reconstruct or fabricate
+missing history.
 
 ## Live Deployment
 
@@ -493,14 +523,15 @@ available. Local Swagger UI is at `http://localhost:8000/docs` when running.
 
 ## Future Improvements and Submission Gaps
 
-- Run the full browser E2E suite against a dedicated PostgreSQL database and
-  apply/verify the current Alembic migration against that database.
+- Rerun the browser E2E suite against a dedicated PostgreSQL database after
+  verifying and applying the current migrations in that isolated environment.
 - Capture genuine event discovery, event detail/booking, booking history, and
   admin screenshots at desktop and mobile sizes.
 - Add the missing original AI conversation exports and verify their
   completeness.
 - Improve production hardening with trusted-edge login/registration rate
   limiting and continued review of browser token storage and XSS protections.
-- Consider optional payment, email confirmation, and QR check-in integrations.
+- Consider optional payment, booking confirmation email, and QR check-in
+  integrations.
 
 These are not represented as completed functionality or completed verification.

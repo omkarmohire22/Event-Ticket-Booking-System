@@ -5,6 +5,7 @@ import { api, type Event } from "../../api";
 import { EventImage } from "../../components/EventImage";
 import { getEventImage } from "../../constants/eventImages";
 import { useDialogAccessibility } from "../../hooks/useDialogAccessibility";
+import { useEventStartRefresh } from "../../hooks/useEventStartRefresh";
 import type { AuthState } from "../../types/auth";
 import { formatCurrency } from "../../utils/formatCurrency";
 import {
@@ -33,6 +34,7 @@ export function EventDetailsPage({
   const [modalOpen, setModalOpen] = useState(false);
   const bookingDialogRef = useRef<HTMLElement | null>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
+  useEventStartRefresh([event?.date_time]);
   const closeBookingDialog = useCallback(() => {
     idempotencyKeyRef.current = null;
     setModalOpen(false);
