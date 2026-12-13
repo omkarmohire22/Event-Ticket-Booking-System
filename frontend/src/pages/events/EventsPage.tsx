@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, type Event } from "../../api";
 import { AnimatedNumber } from "../../components/AnimatedNumber";
 import { EventImage } from "../../components/EventImage";
-import { CARD_IMAGES } from "../../constants/eventImages";
+import { getEventImage } from "../../constants/eventImages";
 import { useInView } from "../../hooks/useInView";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import type { AuthState } from "../../types/auth";
@@ -385,7 +385,7 @@ export function EventsPage({ auth }: Readonly<{ auth: AuthState }>) {
                 : "event-grid"
             }
           >
-            {filteredEvents.map((event, index) => {
+            {filteredEvents.map((event) => {
               const started = new Date(event.date_time).getTime() <= Date.now();
               const soldOut = event.available_seats <= 0;
               return (
@@ -400,7 +400,7 @@ export function EventsPage({ auth }: Readonly<{ auth: AuthState }>) {
                     aria-label={`View ${event.name}`}
                   >
                     <EventImage
-                      src={CARD_IMAGES[index % CARD_IMAGES.length]}
+                      src={getEventImage(event.id, event.banner_image_url)}
                       alt=""
                     />
                   </button>

@@ -4,3 +4,10 @@ export const CARD_IMAGES = [
   "https://lh3.googleusercontent.com/aida/ALJJyrD8hhrIGB4FqYdlv4FFo38WrNbYDEMm5EOH_KINiznXYCkIuTDl_bSaUPVBsz-euIs8t71eHqymMWEr-XfRLGb7x2SFPIHNfSTEKtiNKUw7ChcnYnhe_s3VmU7Bah0x7vRQUejoqrH-jy794EegVe1o59ekoyWC7AFs4WqGUs8lG8_2JS7qdgEWolbelf0IG18qdrk5LOmoAfaYBTCDztlp1ssffsCgPC3vJHpfLF0aJm2T",
   "https://lh3.googleusercontent.com/aida/ALJJyrDRcwYKNYU3u8Pja72MOQNrdEPEn2_yc6nIiES_OImKqHfl22_HGV7XAWNNvv7hoTF4MEOI6-2VXtnhrk2HBcCVMqu8HRSfUiGa-sTtnyWL8KVbxHthzBMZp7cA5-mva5f3ootLuzB7ELFZ-9G9vOQBR_wT_-n1SKZIepWQSeYR-OLI_h1DbDH3zCpCBzd37Qy9Y2OEiPdaQpO8w-969DAvcSKHqEqsAcWXHIugsTHzR34pWhHn2w",
 ];
+
+export function getEventImage(
+  eventId: number,
+  bannerImageUrl?: string | null,
+): string {
+  return bannerImageUrl || CARD_IMAGES[eventId % CARD_IMAGES.length];
+}

@@ -42,15 +42,14 @@
 
 ## Bugs Found and Fixed
 
-| Severity | Fixed |
-|---|---:|
-| Critical | 0 |
-| High | 1 |
-| Medium | 2 |
-| Low | 2 |
-| **Total** | **5** |
-
-The defects are documented in [E2E_ISSUES.md](E2E_ISSUES.md).
+| ID | Severity | Area | Finding and resolution |
+|---|---|---|---|
+| E2E-001 | Low | Test harness | The seed subprocess could not import the backend package because `src/` was missing from `PYTHONPATH`. The fixture now supplies the backend source path. |
+| E2E-002 | High | CORS/authentication | Login preflight was rejected because the E2E frontend origin was not allowed. The backend CORS configuration now includes the test origin. |
+| E2E-003 | Medium | Authentication UX | Browser-native required-field validation obscured consistent inline errors. Login and registration now use explicit validation handling. |
+| E2E-004 | Medium | Logout/session UX | Logout cleared authentication but did not navigate away. The route flow now returns the user to login and protects authenticated routes. |
+| E2E-005 | Low | E2E test correctness | Search assertion text and session-test timeout did not match the application behavior/runtime. The assertions and timeout were aligned with the UI and test flow. |
+| **Total** |  |  | **5 resolved findings** |
 
 ## Remaining Risks
 
@@ -61,6 +60,7 @@ The defects are documented in [E2E_ISSUES.md](E2E_ISSUES.md).
 
 ## Artifacts
 
-- Playwright HTML report: `frontend/playwright-report/`
+- Generate the local Playwright HTML report with `npm run test:e2e:report`
+  after running the browser suite; generated report files are not committed.
 - Seed/reset helper: `e2e/seed-db.py`
 - Database consistency helper: `e2e/db-consistency.py`
