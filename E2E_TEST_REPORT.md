@@ -61,6 +61,7 @@ The defects are documented in [E2E_ISSUES.md](E2E_ISSUES.md).
 
 ## Artifacts
 
-- Playwright HTML report: `frontend/playwright-report/`
+- Generate the local Playwright HTML report with `npm run test:e2e:report`
+  after running the browser suite; generated report files are not committed.
 - Seed/reset helper: `e2e/seed-db.py`
 - Database consistency helper: `e2e/db-consistency.py`

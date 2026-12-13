@@ -7,29 +7,36 @@
 | Area | Result |
 |---|---|
 | Backend pytest suite (SQLite default) | 68 passed, 4 PostgreSQL tests skipped |
-| PostgreSQL concurrency integration | Not run in this verification; requires a dedicated disposable database |
+| Backend statement coverage | 91% (811/891 statements) |
+| PostgreSQL schema/data integrity (read-only) | Tables and migration present; current consistency checks passed |
 | Backend Ruff lint | Passed |
-| Backend Ruff format check | Passed for `src` and `alembic/env.py`; new migration also checked |
+| Backend Ruff format check | Passed for `src` and `alembic/env.py` (35 files) |
 | Backend pip-audit (runtime and dev requirements) | Not rerun |
-| Backend statement coverage | Not rerun |
-| Frontend Vitest suite | 69 passed (9 test files) |
-| Frontend line coverage | Not rerun |
+| Frontend Vitest suite | 71 passed (10 test files) |
+| Frontend line coverage | 86.33% (714/827 lines) |
 | Frontend production build | Passed (`tsc -b` and Vite) |
 | Frontend ESLint | Passed |
 | FastAPI health endpoint via `TestClient` | Passed (HTTP 200) |
-| Alembic | One head (`4f6d2a9c1b73`); offline PostgreSQL SQL generation passed; migration not applied |
-| PostgreSQL application database | Not tested in this verification |
-| Live Uvicorn/browser/API workflows | Not tested in this verification |
+| Alembic | Current revision and sole head are `4f6d2a9c1b73`; read-only check |
+| PostgreSQL concurrency tests | Not run; four tests skipped because `TEST_DATABASE_URL` was not supplied |
+| Playwright browser suite | Previously recorded 16 passed; not rerun in this verification |
 
 ## Current Verification Run
 
 The backend and frontend commands above were run from their respective project
 directories using the existing local environments. Backend tests use isolated
-SQLite; the four PostgreSQL concurrency tests were skipped. The FastAPI health
-endpoint passed through `TestClient`; no live Uvicorn or browser workflow was
-run. Frontend tests, lint, and production build passed. The PostgreSQL
-migration was inspected via offline SQL generation only; no application
-database writes were made.
+SQLite; the four PostgreSQL concurrency tests were skipped. Backend statement
+coverage is 91% (811/891), and frontend line coverage is 86.33% (714/827).
+The environment was Python 3.13.14, Node.js 22.17.1, npm 10.9.2, and
+PostgreSQL 18.4. The FastAPI health endpoint passed through `TestClient`; the
+live health and OpenAPI endpoints returned HTTP 200 (15 documented routes).
+Frontend login and registration pages loaded at 1440px and 375px widths for
+genuine screenshots. The browser reported blocked external artwork requests;
+the existing local image fallback was used. Frontend tests, lint, TypeScript
+build, and production build passed. A separate read-only Alembic check found
+the configured database at the sole migration head; no migration or
+application data writes were made. The Playwright 16/16 result is from the
+previously recorded run and was not repeated here.
 
 ## Previous Verification Snapshot
 
@@ -104,7 +111,9 @@ no horizontal page overflow on the events error/empty state. The API was
 unavailable during that browser check, so no live event or booking workflow
 was verified.
 
-Remaining frontend coverage gaps are listed in [CODE_REVIEW.md](./CODE_REVIEW.md).
+Current assessment gaps and remaining verification are listed in
+[FINAL_PROJECT_COMPLETION_REPORT.md](./FINAL_PROJECT_COMPLETION_REPORT.md)
+and [FINAL_ASSESSMENT_REQUIREMENT_MATRIX.md](./FINAL_ASSESSMENT_REQUIREMENT_MATRIX.md).
 
 ### Runtime Smoke Test
 
@@ -123,6 +132,11 @@ Remaining frontend coverage gaps are listed in [CODE_REVIEW.md](./CODE_REVIEW.md
   was not run because no `TEST_DATABASE_URL` was supplied. Admin bootstrap
   migrations, first creation, idempotent rerun, and password hashing passed
   on a separate disposable PostgreSQL database in the previous run.
+- A current read-only PostgreSQL check found `users`, `events`, and `bookings`
+  tables (2, 2, and 4 rows respectively), PostgreSQL 18.4, no orphaned booking
+  references, no invalid ticket/price values, no event seat-bound violations,
+  and no confirmed-booking seat-balance violations. No user identifiers,
+  emails, or password hashes were read or recorded.
 - No writes were made to the configured application database. The two
   task-created disposable PostgreSQL databases were left in place rather than
   deleted without approval:

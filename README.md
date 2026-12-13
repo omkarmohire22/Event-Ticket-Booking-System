@@ -9,10 +9,18 @@ operations.
 The application is a React and TypeScript single-page frontend backed by a
 FastAPI REST API, SQLAlchemy, and PostgreSQL.
 
+## Problem Statement
+
+Event ticket inventory must remain accurate as users book and cancel tickets.
+This application provides event discovery and administration while enforcing
+authentication, booking limits, ownership, cancellation rules, and database
+consistency in the backend.
+
 ## Project Screenshots
 
-The screenshots currently available in the repository show the authentication
-screens. No event, booking, or admin screenshots are included yet.
+The authentication screenshots show the login and registration forms. The
+event-page captures below show the signed-out state only; authenticated event,
+booking, cancellation, and admin workflow screenshots are still outstanding.
 
 ### Login — desktop
 
@@ -25,6 +33,16 @@ screens. No event, booking, or admin screenshots are included yet.
 ### Registration — desktop
 
 ![Event Ticket Booking System registration page](screenshots/register-desktop.png)
+
+### Registration — mobile
+
+![Registration page on mobile](docs/screenshots/register-mobile.png)
+
+### Events page — signed-out state
+
+![Events page on desktop while signed out](screenshots/events-guest-desktop.png)
+
+![Events page on mobile while signed out](screenshots/events-guest-mobile.png)
 
 ## Key Features
 
@@ -124,7 +142,7 @@ frontend/
     pages/                Auth, event, booking, and admin screens
     routes/               Route table and access guards
     utils/                Presentation helpers
-docs/                     Assessment, database, review, and test documentation
+docs/                     Assessment, database, completion, and test documentation
 prompts/                  Preserved AI prompt/history material
 screenshots/              Additional application screenshots
 README.md
@@ -207,7 +225,9 @@ routes are public.
 - Git.
 
 The verification environment used Python 3.13.14, Node.js 22.17.1, and npm
-10.9.2. The latest verification did not connect to a PostgreSQL server.
+10.9.2. The latest backend test run used isolated SQLite; a separate read-only
+Alembic revision check connected to the configured PostgreSQL database without
+applying migrations or changing data.
 
 ### 1. Clone the repository
 
@@ -357,25 +377,49 @@ As of **2026-12-13**:
 | Check | Result |
 |---|---|
 | Backend pytest (SQLite) | 68 passed; 4 PostgreSQL-only tests skipped |
-| Frontend Vitest | 69 passed across 9 test files |
+| Backend statement coverage | 91% (811/891 statements) |
+| Frontend Vitest | 71 passed across 10 test files |
+| Frontend line coverage | 86.33% (714/827 lines) |
 | Backend Ruff lint and format checks | Passed |
 | Frontend ESLint | Passed |
 | Frontend production build (TypeScript and Vite) | Passed |
-| FastAPI health endpoint via `TestClient` | Passed (HTTP 200) |
-| Alembic migration head and offline SQL generation | Passed; migration not applied to PostgreSQL |
-| Live PostgreSQL and browser/API E2E workflows | Not verified in this run |
+| FastAPI health endpoint via `TestClient` | Passed in the backend test run |
+| Alembic current revision and head | Both `4f6d2a9c1b73`; read-only check |
+| Playwright browser suite | Previously recorded: 16 passed; not rerun in this verification |
+| PostgreSQL concurrency tests | Not run; 4 tests skipped because `TEST_DATABASE_URL` was not supplied |
 
 The project also includes a Playwright suite under `e2e/`. It uses a dedicated
 `event_ticket_booking_e2e` database; its seed helper clears and recreates test
 data, so never point it at a development or production database. Start the
 backend against that dedicated database, then from `frontend/` run
-`npm run test:e2e`. The browser suite was not run in the latest verification.
+`npm run test:e2e`. The browser suite was not rerun in the latest verification; see the dated
+results and limitations in [E2E_TEST_REPORT.md](E2E_TEST_REPORT.md).
 
 The latest frontend verification used the existing local dependencies; a clean
 `npm ci` install has not yet been confirmed in this environment.
 
 See [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for the detailed report and
 verification limitations.
+
+## Known Limitations
+
+- The PostgreSQL concurrency suite was skipped in the latest run because no
+  dedicated `TEST_DATABASE_URL` was supplied.
+- The recorded 16-test Playwright suite was not rerun during the latest
+  verification.
+- Screenshots currently cover authentication and the signed-out events page,
+  not authenticated booking or admin workflows.
+- The repository contains one original Copilot JSONL export; completeness for
+  every AI session cannot be established.
+- Assessment receipt date, public repository visibility, and strict
+  RED-GREEN-REFACTOR chronology have not been independently verified.
+
+## Assessment Documents
+
+- [Official requirement matrix](docs/FINAL_ASSESSMENT_REQUIREMENT_MATRIX.md)
+- [Final project completion report](docs/FINAL_PROJECT_COMPLETION_REPORT.md)
+- [Detailed test report](docs/TEST_REPORT.md)
+- [Official assessment PDF](docs/Event%20Ticket%20Booking%20System%20Incubyte%20Assessment.pdf)
 
 ## TDD Approach
 
@@ -403,17 +447,23 @@ trailer where appropriate.
 ## My AI Usage
 
 Project development records reference **GitHub Copilot in Visual Studio Code**
-and **Copilot CLI**. No other AI tools are claimed here.
+and **Copilot CLI**. No other AI tools, including ChatGPT, are claimed here
+without supporting project records.
 
-AI assistance was used for requirements exploration, architecture and
-implementation discussions, backend and frontend code assistance, debugging,
-test planning/review, and documentation. AI suggestions were reviewed and
-adapted rather than accepted without validation. The developer remains
-responsible for decisions, integration, and the final implementation.
+AI assistance supported requirements exploration, architecture and
+implementation discussions, backend and frontend coding, debugging, test
+planning/review, and documentation. Suggestions were checked against the
+actual source, API contracts, and automated test results before being retained.
+For example, the event-image inconsistency was traced to different selection
+rules in the list and details views, then corrected with one shared selector
+and regression tests. The developer remains responsible for decisions,
+integration, and the final implementation.
 
-The implementation was checked with automated tests, lint, formatting, and a
-production build. AI accelerated iteration and helped consider edge cases, but
-suggestions could be incomplete or incorrect and required independent review.
+The implementation was checked with automated tests, lint, formatting, a
+production build, and read-only database checks. AI accelerated iteration and
+helped consider edge cases, but suggestions could be incomplete or incorrect
+and required independent review. This workflow reinforced that implementation
+claims need evidence from tests and runtime behavior, not just generated code.
 Secrets belong in local environment configuration, not prompts or source files.
 
 ## AI Conversation History

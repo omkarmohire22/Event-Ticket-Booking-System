@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api, type Event } from "../../api";
 import { EventImage } from "../../components/EventImage";
-import { CARD_IMAGES } from "../../constants/eventImages";
+import { getEventImage } from "../../constants/eventImages";
 import { useDialogAccessibility } from "../../hooks/useDialogAccessibility";
 import type { AuthState } from "../../types/auth";
 import { formatCurrency } from "../../utils/formatCurrency";
@@ -137,10 +137,7 @@ export function EventDetailsPage({
       </Link>
       <div className="detail-banner">
         <EventImage
-          src={
-            event.banner_image_url ||
-            CARD_IMAGES[event.id % CARD_IMAGES.length]
-          }
+          src={getEventImage(event.id, event.banner_image_url)}
           alt={`${event.name} stage`}
         />
         <div>
