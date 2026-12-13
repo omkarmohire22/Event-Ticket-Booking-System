@@ -17,7 +17,7 @@ The exercised backend workflows pass, including the PostgreSQL concurrency check
 - Backend statement coverage: **91% (811/891)**.
 - Ran a migration-backed API workflow on an isolated disposable PostgreSQL database and checked event capacity, booking status, price snapshots, authorization, idempotency, and dashboard/bookings aggregates.
 - Alembic reports revision `4f6d2a9c1b73` as the current revision and sole head.
-- Frontend tests/build/lint and Python/Node dependency audits are recorded in [BACKEND_TEST_REPORT.md](./BACKEND_TEST_REPORT.md).
+- Frontend tests/build/lint are recorded in [FRONTEND_TEST_REPORT.md](./FRONTEND_TEST_REPORT.md); database checks are in [DATABASE_TEST_REPORT.md](./DATABASE_TEST_REPORT.md).
 - No production database was used. Synthetic audit accounts and event records were written only to the disposable audit database; no test databases were deleted.
 
 ## Functional and data-integrity findings

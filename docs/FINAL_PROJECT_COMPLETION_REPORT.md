@@ -78,12 +78,12 @@ cancellation workflow was not independently exercised against that database.
 
 | Check | Current result |
 |---|---|
-| Backend pytest, isolated SQLite | 68 passed, 4 skipped |
-| Backend statement coverage | 91% (811/891) |
-| Frontend Vitest | 71 passed across 10 files |
-| Frontend line coverage | 86.33% (714/827) |
+| Backend pytest, isolated SQLite | 81 passed, 4 skipped |
+| Backend statement coverage | Not measured in the current verification |
+| Frontend Vitest | 78 passed across 11 files |
+| Frontend line coverage | Not measured in the current verification |
 | Backend Ruff lint | Passed |
-| Backend Ruff formatting | Passed; 35 files already formatted |
+| Backend Ruff formatting | Passed; 38 files already formatted |
 | Frontend ESLint | Passed |
 | TypeScript and production build | Passed |
 | FastAPI health endpoint | HTTP 200 |
@@ -93,9 +93,11 @@ cancellation workflow was not independently exercised against that database.
 | Playwright suite | Previously recorded 16 passed; not rerun in this review |
 
 The environment was Python 3.13.14, Node.js 22.17.1, npm 10.9.2, and
-PostgreSQL 18.4. See [TEST_REPORT.md](TEST_REPORT.md) for run details and
-historical results. The E2E seed helper clears its configured test database;
-it was not run without a confirmed disposable target.
+PostgreSQL 18.4. See the [frontend](FRONTEND_TEST_REPORT.md),
+[database](DATABASE_TEST_REPORT.md), [authentication](AUTH_TEST_REPORT.md),
+and [UI/UX](UI_UX_TEST_REPORT.md) reports for details. The E2E seed helper
+clears its configured test database; it was not run without a confirmed
+disposable target.
 
 ## 7. Security Review
 
