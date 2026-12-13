@@ -6,37 +6,41 @@
 
 | Area | Result |
 |---|---|
-| Backend pytest suite (SQLite default) | 68 passed, 4 PostgreSQL tests skipped |
+| Backend pytest suite (SQLite default) | 70 passed, 4 PostgreSQL tests skipped |
 | Backend statement coverage | 91% (811/891 statements) |
-| PostgreSQL schema/data integrity (read-only) | Tables and migration present; current consistency checks passed |
+| PostgreSQL migration-backed workflow | Passed on an isolated disposable database |
 | Backend Ruff lint | Passed |
-| Backend Ruff format check | Passed for `src` and `alembic/env.py` (35 files) |
-| Backend pip-audit (runtime and dev requirements) | Not rerun |
+| Backend Ruff format check | Passed for `src`, `alembic/env.py`, and changed test files |
+| Backend pip-audit (runtime and dev requirements) | No known vulnerabilities |
 | Frontend Vitest suite | 71 passed (10 test files) |
-| Frontend line coverage | 86.33% (714/827 lines) |
+| Frontend line coverage | Previously measured: 86.33% (714/827 lines) |
 | Frontend production build | Passed (`tsc -b` and Vite) |
 | Frontend ESLint | Passed |
 | FastAPI health endpoint via `TestClient` | Passed (HTTP 200) |
-| Alembic | Current revision and sole head are `4f6d2a9c1b73`; read-only check |
-| PostgreSQL concurrency tests | Not run; four tests skipped because `TEST_DATABASE_URL` was not supplied |
+| Alembic | Upgrade succeeded; current revision and sole head are `4f6d2a9c1b73` |
+| PostgreSQL concurrency tests | 4 passed against a fresh isolated disposable database |
+| Frontend `npm audit` | 0 vulnerabilities |
 | Playwright browser suite | Previously recorded 16 passed; not rerun in this verification |
 
 ## Current Verification Run
 
-The backend and frontend commands above were run from their respective project
-directories using the existing local environments. Backend tests use isolated
-SQLite; the four PostgreSQL concurrency tests were skipped. Backend statement
-coverage is 91% (811/891), and frontend line coverage is 86.33% (714/827).
-The environment was Python 3.13.14, Node.js 22.17.1, npm 10.9.2, and
-PostgreSQL 18.4. The FastAPI health endpoint passed through `TestClient`; the
-live health and OpenAPI endpoints returned HTTP 200 (15 documented routes).
-Frontend login and registration pages loaded at 1440px and 375px widths for
-genuine screenshots. The browser reported blocked external artwork requests;
-the existing local image fallback was used. Frontend tests, lint, TypeScript
-build, and production build passed. A separate read-only Alembic check found
-the configured database at the sole migration head; no migration or
-application data writes were made. The Playwright 16/16 result is from the
-previously recorded run and was not repeated here.
+The backend and frontend checks were run from their respective project
+directories using the existing local environments. The final backend suite
+used isolated SQLite and passed 70 tests; four PostgreSQL-specific tests were
+run separately and passed against a fresh disposable database. Backend
+statement coverage is 91% (811/891). Frontend Vitest, ESLint, TypeScript
+checking, and production build passed. The frontend coverage figure is from
+the previous coverage run and was not recalculated here.
+
+The API audit enumerated 18 operations and ran a migration-backed workflow on
+a disposable PostgreSQL database. Alembic upgrade/current/heads checks
+confirmed revision `4f6d2a9c1b73` as the sole head. No production application
+database was used; audit data remained on disposable databases. Runtime and
+development Python requirements had no known advisories, and `npm audit`
+reported zero vulnerabilities. The Playwright 16/16 result is from the
+previously recorded run and was not repeated here. See
+[BACKEND_TEST_REPORT.md](./BACKEND_TEST_REPORT.md) for exact commands and
+details.
 
 ## Previous Verification Snapshot
 

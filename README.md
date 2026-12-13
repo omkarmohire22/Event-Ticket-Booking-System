@@ -376,17 +376,19 @@ As of **2026-12-13**:
 
 | Check | Result |
 |---|---|
-| Backend pytest (SQLite) | 68 passed; 4 PostgreSQL-only tests skipped |
+| Backend pytest (SQLite) | 70 passed; 4 PostgreSQL-only tests skipped |
 | Backend statement coverage | 91% (811/891 statements) |
 | Frontend Vitest | 71 passed across 10 test files |
-| Frontend line coverage | 86.33% (714/827 lines) |
+| Frontend line coverage | Previously measured: 86.33% (714/827 lines) |
 | Backend Ruff lint and format checks | Passed |
 | Frontend ESLint | Passed |
 | Frontend production build (TypeScript and Vite) | Passed |
 | FastAPI health endpoint via `TestClient` | Passed in the backend test run |
-| Alembic current revision and head | Both `4f6d2a9c1b73`; read-only check |
+| Alembic migration/current/head | Upgrade succeeded; current revision and sole head `4f6d2a9c1b73` |
 | Playwright browser suite | Previously recorded: 16 passed; not rerun in this verification |
-| PostgreSQL concurrency tests | Not run; 4 tests skipped because `TEST_DATABASE_URL` was not supplied |
+| PostgreSQL concurrency tests | 4 passed against a fresh isolated disposable database |
+| Backend `pip-audit` | No known vulnerabilities in runtime or development requirements |
+| Frontend `npm audit` | 0 vulnerabilities |
 
 The project also includes a Playwright suite under `e2e/`. It uses a dedicated
 `event_ticket_booking_e2e` database; its seed helper clears and recreates test
@@ -398,13 +400,14 @@ results and limitations in [E2E_TEST_REPORT.md](E2E_TEST_REPORT.md).
 The latest frontend verification used the existing local dependencies; a clean
 `npm ci` install has not yet been confirmed in this environment.
 
-See [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for the detailed report and
-verification limitations.
+See [docs/BACKEND_TEST_REPORT.md](docs/BACKEND_TEST_REPORT.md) for this audit's
+detailed results and [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for earlier
+project verification history.
 
 ## Known Limitations
 
-- The PostgreSQL concurrency suite was skipped in the latest run because no
-  dedicated `TEST_DATABASE_URL` was supplied.
+- The default SQLite run skips PostgreSQL-specific tests; all four passed
+  separately against an isolated disposable database.
 - The recorded 16-test Playwright suite was not rerun during the latest
   verification.
 - Screenshots currently cover authentication and the signed-out events page,
@@ -419,6 +422,9 @@ verification limitations.
 - [Official requirement matrix](docs/FINAL_ASSESSMENT_REQUIREMENT_MATRIX.md)
 - [Final project completion report](docs/FINAL_PROJECT_COMPLETION_REPORT.md)
 - [Detailed test report](docs/TEST_REPORT.md)
+- [Backend functionality and security audit](docs/BACKEND_FUNCTIONALITY_AUDIT.md)
+- [Backend API requirement matrix](docs/BACKEND_API_REQUIREMENT_MATRIX.md)
+- [Backend and integration test report](docs/BACKEND_TEST_REPORT.md)
 - [Official assessment PDF](docs/Event%20Ticket%20Booking%20System%20Incubyte%20Assessment.pdf)
 
 ## TDD Approach
