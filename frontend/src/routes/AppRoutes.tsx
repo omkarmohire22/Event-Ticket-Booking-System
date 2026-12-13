@@ -16,14 +16,17 @@ import { EventDetailsPage } from "../pages/events/EventDetailsPage";
 import { EventsPage } from "../pages/events/EventsPage";
 import { LoginPage } from "../pages/auth/LoginPage";
 import { RegisterPage } from "../pages/auth/RegisterPage";
+import { ForgotPasswordPage } from "../pages/auth/ForgotPasswordPage";
 import { useAuth } from "../context/AuthContext";
 import { AdminRoute } from "./AdminRoute";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { RouteDocumentTitle } from "./RouteDocumentTitle";
+import { api } from "../api";
 
 export default function AppRoutes() {
   const { auth, sessionExpired, setAuth, logout } = useAuth();
   function handleLogout() {
+    if (auth) void api.logout(auth.token).catch(() => undefined);
     logout();
     window.location.assign("/login");
   }
@@ -48,6 +51,8 @@ export default function AppRoutes() {
           }
         />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<Navigate to="/forgot-password" replace />} />
         <Route
           path="/events"
           element={

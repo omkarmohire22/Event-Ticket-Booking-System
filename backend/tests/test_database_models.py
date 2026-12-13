@@ -55,12 +55,22 @@ def _event(code: str = "EVT-001") -> Event:
 
 def test_database_tables_exist(db_engine):
     table_names = set(Base.metadata.tables)
-    assert table_names == {"users", "events", "bookings"}
+    assert table_names == {
+        "users",
+        "events",
+        "bookings",
+        "password_reset_codes",
+    }
 
     from sqlalchemy import inspect
 
     actual_tables = set(inspect(db_engine).get_table_names())
-    assert {"users", "events", "bookings"}.issubset(actual_tables)
+    assert {
+        "users",
+        "events",
+        "bookings",
+        "password_reset_codes",
+    }.issubset(actual_tables)
 
 
 def test_user_email_is_unique(db_session):

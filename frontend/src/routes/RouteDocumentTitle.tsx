@@ -8,6 +8,7 @@ export function RouteDocumentTitle() {
     let page = "TicketNest";
     if (pathname === "/login") page = "Log in";
     else if (pathname === "/register") page = "Create account";
+    else if (pathname === "/forgot-password") page = "Forgot password";
     else if (pathname === "/events") page = "Events";
     else if (pathname.startsWith("/events/")) page = "Event details";
     else if (pathname === "/bookings") page = "My Bookings";

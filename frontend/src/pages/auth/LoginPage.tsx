@@ -174,6 +174,9 @@ export function LoginPage({
           <button className="button primary full" type="submit" disabled={busy}>
             {busy ? "Logging in..." : "Log in"}
           </button>
+          <div className="auth-secondary-actions">
+            <Link to="/forgot-password">Forgot password?</Link>
+          </div>
           <footer>
             New to TicketNest? <Link to="/register">Create an account</Link>
           </footer>

@@ -5,6 +5,7 @@ import { api, type Event } from "../../api";
 import { AnimatedNumber } from "../../components/AnimatedNumber";
 import { EventImage } from "../../components/EventImage";
 import { getEventImage } from "../../constants/eventImages";
+import { useEventStartRefresh } from "../../hooks/useEventStartRefresh";
 import { useInView } from "../../hooks/useInView";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import type { AuthState } from "../../types/auth";
@@ -141,6 +142,7 @@ export function EventsPage({ auth }: Readonly<{ auth: AuthState }>) {
         event.category.toLowerCase() === category.toLowerCase(),
     );
   }, [events, category]);
+  useEventStartRefresh(filteredEvents.map((event) => event.date_time));
   const resultSetKey = filteredEvents.map((event) => event.id).join(",");
   const prefersReducedMotion = usePrefersReducedMotion();
   const {

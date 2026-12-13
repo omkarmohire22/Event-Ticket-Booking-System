@@ -3,7 +3,30 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.pool import StaticPool
+
+
+def _database_identity(
+    database_url: str,
+) -> tuple[str, str, int | None, str] | tuple[str, str] | None:
+    url = make_url(database_url)
+    backend = url.get_backend_name()
+    if backend == "sqlite":
+        if url.database in {None, "", ":memory:"}:
+            return None
+        return backend, str(Path(url.database).resolve())
+
+    default_ports = {"postgresql": 5432, "mysql": 3306}
+    host = (url.host or "").casefold().rstrip(".")
+    if host in {"localhost", "127.0.0.1", "::1"}:
+        host = "localhost"
+    return (
+        backend,
+        host,
+        url.port or default_ports.get(backend),
+        url.database or "",
+    )
 
 
 def _configured_database_url() -> str | None:
@@ -26,7 +49,13 @@ def _configured_database_url() -> str | None:
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite://")
 CONFIGURED_DATABASE_URL = _configured_database_url()
 
-if TEST_DATABASE_URL == CONFIGURED_DATABASE_URL:
+if CONFIGURED_DATABASE_URL is not None:
+    test_database_identity = _database_identity(TEST_DATABASE_URL)
+    configured_database_identity = _database_identity(CONFIGURED_DATABASE_URL)
+else:
+    test_database_identity = configured_database_identity = None
+
+if test_database_identity is not None and test_database_identity == configured_database_identity:
     raise RuntimeError(
         "TEST_DATABASE_URL must point to a dedicated test database, not DATABASE_URL"
     )
