@@ -176,7 +176,7 @@ under [Assessment resources](#assessment-resources).
 - [Database design](docs/DATABASE_DESIGN.md)
 - [Incubyte assessment brief](docs/Event%20Ticket%20Booking%20System%20Incubyte%20Assessment.pdf)
 
-## TDD and AI usage
+## TDD approach
 
 The development approach is **Red → Green → Refactor**: add a focused test,
 confirm the expected failure, implement the smallest change, and refactor while
@@ -184,7 +184,28 @@ keeping tests green. The test suites cover authentication, authorization,
 event management, booking limits, idempotency, cancellation ownership, and
 seat restoration.
 
-GitHub Copilot (VS Code and CLI), ChatGPT, and Claude assisted with
-requirements, implementation, debugging, testing, and documentation. AI
-suggestions were reviewed against the source and test results; the developer
-remains responsible for the final implementation.
+## AI usage and conversation records
+
+AI tools assisted with requirements clarification, design discussions,
+implementation, debugging, test planning, code review, and documentation.
+Their suggestions were treated as drafts and checked against the source,
+API behavior, and test results. The developer made the final decisions and is
+responsible for the submitted code.
+
+| Tool | How it was used | Project record location |
+|---|---|---|
+| GitHub Copilot in VS Code | Inline coding assistance, implementation, and debugging | `prompts/Copilot Agent/` and `prompts/copilot-session-*.jsonl` |
+| Copilot CLI | Command-line development support and phase notes | `prompts/copilot/` |
+| ChatGPT | Requirements, technical discussions, debugging, and documentation | `prompts/chatgpt/` |
+| Claude | Project planning, testing/E2E discussions, and review notes | `prompts/claude/` |
+
+These paths are relative to the repository root. The folders contain a mix of
+exports, prompt records, and phase notes; they should not all be interpreted as
+complete verbatim transcripts. The available files do not establish that
+every session or exchange is preserved.
+
+Some of the organized history folders are present only in the local working
+tree and have not been pushed to GitHub because they require sensitive-data
+review. Before publishing any history, remove credentials, access tokens,
+connection strings, and private personal information. Only files committed to
+the repository are available to GitHub readers.
